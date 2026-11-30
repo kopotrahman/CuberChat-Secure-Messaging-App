@@ -1,0 +1,20 @@
+package com.cuberchat.messenger.domain.model
+
+/**
+ * Failures the UI knows how to explain. The data layer translates every
+ * backend exception into one of these, so no Firebase types leak upward.
+ */
+sealed class DomainError(cause: Throwable? = null) : Exception(cause) {
+    class InvalidCredentials(cause: Throwable? = null) : DomainError(cause)
+    class EmailAlreadyInUse(cause: Throwable? = null) : DomainError(cause)
+    class WeakPassword(cause: Throwable? = null) : DomainError(cause)
+    class Network(cause: Throwable? = null) : DomainError(cause)
+    class PermissionDenied(cause: Throwable? = null) : DomainError(cause)
+    class UserNotFound : DomainError()
+    class CannotAddSelf : DomainError()
+    /** The recipient has not published an encryption key yet. */
+    class RecipientKeyMissing : DomainError()
+    /** The vault is locked; data cannot be read or written. */
+    class VaultLocked : DomainError()
+    class Unknown(cause: Throwable? = null) : DomainError(cause)
+}

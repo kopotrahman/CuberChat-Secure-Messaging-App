@@ -1,0 +1,191 @@
+rules_version = '2';
+
+// CuberChat Firestore rules.
+//
+// Data layout (see app/.../data/firebase/FirestoreSchema.kt):
+//   users/{uid}                              public profile + identity PUBLIC key
+//   users/{uid}/private/device               FCM token (owner only)
+//   users/{uid}/contacts/{contactUid}        owner-only contact list
+//   conversations/{lowUid_highUid}           1:1 conversation, ID = sorted UIDs joined by "_"
+//   conversations/{id}/messages/{messageId}  HPKE ciphertext + routing metadata, immutable
+//   conversations/{id}/receipts/{messageId}  delivered/read receipts, written by the recipient only
+//
+// Membership of a conversation is derived from its ID, so no extra document
+// read is needed and a chat can be opened before its first message exists.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function isNonEmptyString(value, maxLength) {
+      return value is string && value.size() > 0 && value.size() <= maxLength;
+    }
+
+    // ---- Users -------------------------------------------------------------
+
+    function validProfile(uid) {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['uid', 'email', 'displayName', 'createdAt', 'publicKey'])
+        && data.keys().hasAll(['uid', 'email', 'displayName', 'createdAt'])
+        && data.uid == uid
+        // The searchable email must be the account's own, lower-cased, so
+        // nobody can claim someone else's address.
+        && request.auth.token.email != null
+        && data.email == request.auth.token.email.lower()
+        && isNonEmptyString(data.displayName, 50)
+        && (!('publicKey' in data) || isNonEmptyString(data.publicKey, 4096));
+    }
+
+    // Exact-email lookup: emailIndex/{sha256(lower-cased email)} -> { uid }.
+    // No listing, so the directory cannot be enumerated; a lookup needs the exact address.
+    match /emailIndex/{emailHash} {
+      allow get: if signedIn();
+      allow list, update: if false;
+      allow create: if signedIn()
+        && request.auth.token.email != null
+        && emailHash == hashing.sha256(request.auth.token.email.lower()).toHexString().lower()
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    match /users/{uid} {
+      // Any signed-in user may read a profile by UID (needed for contacts and keys).
+      // Listing is forbidden: people are found only through emailIndex.
+      allow get: if signedIn();
+      allow list: if false;
+
+      allow create: if isSelf(uid)
+        && validProfile(uid)
+        && request.resource.data.createdAt == request.time;
+
+      // Only the display name and the identity public key may change.
+      allow update: if isSelf(uid)
+        && validProfile(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'publicKey']);
+
+      allow delete: if false;
+
+      match /private/{docId} {
+        allow read, delete: if isSelf(uid);
+        allow create, update: if isSelf(uid)
+          && docId == 'device'
+          && request.resource.data.keys().hasOnly(['fcmToken', 'updatedAt'])
+          && isNonEmptyString(request.resource.data.fcmToken, 4096)
+          && request.resource.data.updatedAt == request.time;
+      }
+
+      match /contacts/{contactUid} {
+        allow read, delete: if isSelf(uid);
+
+        allow create, update: if isSelf(uid)
+          && contactUid != uid
+          && exists(/databases/$(database)/documents/users/$(contactUid))
+          && request.resource.data.keys().hasOnly(['uid', 'email', 'displayName', 'addedAt'])
+          && request.resource.data.keys().hasAll(['uid', 'email', 'displayName', 'addedAt'])
+          && request.resource.data.uid == contactUid
+          && isNonEmptyString(request.resource.data.email, 320)
+          && isNonEmptyString(request.resource.data.displayName, 50)
+          && request.resource.data.addedAt == request.time;
+      }
+    }
+
+    // ---- Conversations -----------------------------------------------------
+
+    function participantsOf(conversationId) {
+      return conversationId.split('_');
+    }
+
+    // True when conversationId is "<a>_<b>" with a < b and the caller is a or b.
+    function isMemberOf(conversationId) {
+      let parts = participantsOf(conversationId);
+      return signedIn()
+        && parts.size() == 2
+        && parts[0] < parts[1]
+        && request.auth.uid in parts;
+    }
+
+    // The other participant: the only valid recipient of the caller's writes.
+    function isOtherMember(conversationId, uid) {
+      return uid in participantsOf(conversationId) && uid != request.auth.uid;
+    }
+
+    function statusRank(status) {
+      return status == 'READ' ? 2 : 1;
+    }
+
+    match /conversations/{conversationId} {
+      allow read: if isMemberOf(conversationId);
+
+      allow create, update: if isMemberOf(conversationId)
+        && request.resource.data.keys().hasOnly(['participants', 'updatedAt'])
+        && request.resource.data.participants == participantsOf(conversationId)
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow read: if isMemberOf(conversationId);
+
+        allow create: if isMemberOf(conversationId)
+          && request.resource.data.keys().hasOnly(['senderId', 'recipientId', 'scheme', 'payload', 'sentAt', 'expireAt'])
+          && request.resource.data.keys().hasAll(['senderId', 'recipientId', 'scheme', 'payload', 'sentAt', 'expireAt'])
+          && request.resource.data.senderId == request.auth.uid
+          && isOtherMember(conversationId, request.resource.data.recipientId)
+          && isNonEmptyString(request.resource.data.scheme, 64)
+          // Base64 HPKE ciphertext of at most 4,000 characters of text, with headroom.
+          && isNonEmptyString(request.resource.data.payload, 65536)
+          && request.resource.data.sentAt == request.time
+          // TTL policy field; bounded so nothing can be parked on the server indefinitely.
+          && request.resource.data.expireAt is timestamp
+          && request.resource.data.expireAt < request.time + duration.value(31, 'd');
+
+        // Immutable. Only the recipient deletes it, once it is stored on their device.
+        allow update: if false;
+        allow delete: if signedIn() && resource.data.recipientId == request.auth.uid;
+      }
+
+      match /receipts/{messageId} {
+        allow read: if isMemberOf(conversationId);
+
+        allow create: if isMemberOf(conversationId)
+          && request.resource.data.keys().hasOnly(['senderId', 'recipientId', 'status', 'updatedAt'])
+          && request.resource.data.recipientId == request.auth.uid
+          && isOtherMember(conversationId, request.resource.data.senderId)
+          && request.resource.data.status in ['DELIVERED', 'READ']
+          && request.resource.data.updatedAt == request.time;
+
+        // Receipts only move forward (DELIVERED -> READ) and only the recipient writes them.
+        allow update: if isMemberOf(conversationId)
+          && resource.data.recipientId == request.auth.uid
+          && request.resource.data.keys().hasOnly(['senderId', 'recipientId', 'status', 'updatedAt'])
+          && request.resource.data.recipientId == resource.data.recipientId
+          && request.resource.data.senderId == resource.data.senderId
+          && request.resource.data.status in ['DELIVERED', 'READ']
+          && statusRank(request.resource.data.status) >= statusRank(resource.data.status)
+          && request.resource.data.updatedAt == request.time;
+
+        // The original sender clears a receipt after applying it.
+        allow delete: if signedIn() && resource.data.senderId == request.auth.uid;
+      }
+    }
+
+    // ---- Collection-group queries ------------------------------------------
+
+    // "Messages waiting for me": the query must filter recipientId == my UID.
+    match /{path=**}/messages/{messageId} {
+      allow read: if signedIn() && resource.data.recipientId == request.auth.uid;
+    }
+
+    // "Receipts for messages I sent": the query must filter senderId == my UID.
+    match /{path=**}/receipts/{messageId} {
+      allow read: if signedIn() && resource.data.senderId == request.auth.uid;
+    }
+  }
+}
