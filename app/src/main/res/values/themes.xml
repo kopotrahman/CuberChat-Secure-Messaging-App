@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Window-level theme only; all in-app styling comes from the Compose theme. Always dark. -->
+    <style name="Theme.CuberChat" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#FF121316</item>
+    </style>
+</resources>

@@ -1,0 +1,24 @@
+*.iml
+.gradle/
+.kotlin/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/app/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+
+# Firebase config is environment-specific; each developer adds their own.
+/app/google-services.json
+
+# Functions & Node
+/functions/node_modules/
+/functions/lib/
+
+# Terraform
+/terraform/.terraform/
+/terraform/*.tfstate*
+/terraform/terraform.tfvars
+

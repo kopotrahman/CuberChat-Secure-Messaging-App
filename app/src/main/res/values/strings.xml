@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">CuberChat</string>
+    <string name="cancel">Cancel</string>
+    <string name="back">Back</string>
+    <string name="copy">Copy</string>
+    <string name="e2ee_label">END-TO-END ENCRYPTED</string>
+
+    <!-- Auth -->
+    <string name="auth_title_sign_in">Sign in</string>
+    <string name="auth_title_sign_up">Create account</string>
+    <string name="auth_email">Email</string>
+    <string name="auth_password">Password</string>
+    <string name="auth_display_name">Display name</string>
+    <string name="auth_submit_sign_in">Sign in</string>
+    <string name="auth_submit_sign_up">Create account</string>
+    <string name="auth_switch_to_sign_up">No account? Create one</string>
+    <string name="auth_switch_to_sign_in">Already have an account? Sign in</string>
+
+    <!-- Validation and errors -->
+    <string name="error_email_invalid">Enter a valid email address</string>
+    <string name="error_password_short">Password must be at least 8 characters</string>
+    <string name="error_display_name_blank">Enter a display name</string>
+    <string name="error_invalid_credentials">Incorrect email or password</string>
+    <string name="error_email_in_use">An account with this email already exists</string>
+    <string name="error_weak_password">Choose a stronger password</string>
+    <string name="error_network">No connection. Check your network and try again</string>
+    <string name="error_user_not_found">No CuberChat user has that email</string>
+    <string name="error_cannot_add_self">You can\'t add yourself as a contact</string>
+    <string name="error_permission">You don\'t have permission to do that</string>
+    <string name="error_recipient_key_missing">This contact hasn\'t set up encryption yet. Ask them to open CuberChat.</string>
+    <string name="error_vault_locked">The app is locked</string>
+    <string name="error_unknown">Something went wrong. Try again</string>
+
+    <!-- PIN setup -->
+    <string name="setup_create_pin">Create your PIN</string>
+    <string name="setup_confirm_pin">Confirm your PIN</string>
+    <string name="setup_pin_subtitle">6 digits. It encrypts everything stored on this phone.</string>
+    <string name="setup_pins_mismatch">PINs didn\'t match. Try again.</string>
+    <string name="setup_duress_title">Add a duress PIN?</string>
+    <string name="setup_duress_body">A duress PIN opens a separate decoy space with ordinary-looking chats. If you are ever forced to unlock the app, enter it instead of your real PIN. Nothing on the phone shows that a second space exists.\n\nYou can only set this now; to add one later you would have to erase and set up the app again.</string>
+    <string name="setup_duress_yes">Set duress PIN</string>
+    <string name="setup_duress_no">Skip</string>
+    <string name="setup_enter_duress">Create duress PIN</string>
+    <string name="setup_confirm_duress">Confirm duress PIN</string>
+    <string name="setup_duress_subtitle">Must be different from your real PIN.</string>
+    <string name="setup_duress_same">The duress PIN must differ from your real PIN</string>
+    <string name="setup_biometric_title">Unlock with biometrics?</string>
+    <string name="setup_biometric_body">Use your fingerprint or face to open your chats. Biometrics always open your real chats, never the decoy, so anyone who can force your finger onto the sensor can open them. Turn this off in Privacy if that is a risk for you.</string>
+    <string name="setup_biometric_yes">Use biometrics</string>
+    <string name="setup_biometric_no">PIN only</string>
+    <string name="setup_biometric_prompt">Enable biometric unlock</string>
+    <string name="setup_creating">Securing your vault</string>
+    <string name="setup_creating_body">Deriving encryption keys. This takes a few seconds.</string>
+
+    <!-- Lock -->
+    <string name="lock_title">Enter PIN</string>
+    <string name="lock_subtitle">Unlock your encrypted chats</string>
+    <string name="lock_vault_pill">AES-256 VAULT LOCKED</string>
+    <string name="lock_wrong_pin">Wrong PIN</string>
+    <string name="lock_checking">Checking…</string>
+    <string name="lock_try_again_in">Too many attempts. Try again in %1$d s</string>
+    <string name="lock_use_biometric">Unlock with biometrics</string>
+    <string name="lock_biometric_title">Unlock CuberChat</string>
+    <string name="lock_biometric_use_pin">Use PIN</string>
+    <string name="pin_delete">Delete digit</string>
+
+    <!-- Tabs -->
+    <string name="tab_chats">Chats</string>
+    <string name="tab_contacts">Contacts</string>
+    <string name="tab_privacy">Privacy</string>
+
+    <!-- Chats -->
+    <string name="chats_title">Chats</string>
+    <string name="chats_new_chat">New chat</string>
+    <string name="chats_preview_masked">•••••• encrypted message</string>
+    <string name="chats_empty">No conversations yet. Start one from Contacts.</string>
+    <string name="chats_footer">Messages are encrypted on this phone before they leave it. The server only ever stores ciphertext.</string>
+
+    <!-- Contacts -->
+    <string name="contacts_title">Contacts</string>
+    <string name="contacts_empty">No contacts yet. Tap Add contact to find someone by email.</string>
+    <string name="contacts_add">Add contact</string>
+    <string name="contacts_add_title">Add contact</string>
+    <string name="contacts_add_hint">Their email address</string>
+    <string name="contacts_add_confirm">Add</string>
+    <string name="contact_verified">VERIFIED</string>
+    <string name="contact_no_key">NO KEY YET</string>
+
+    <!-- Chat -->
+    <string name="chat_input_hint">Encrypted message</string>
+    <string name="chat_send">Send</string>
+    <string name="chat_empty">No messages yet. Say hello!</string>
+    <string name="chat_verified">E2EE · VERIFIED</string>
+    <string name="chat_e2ee_banner">Messages are end-to-end encrypted. Not even the CuberChat server can read them.</string>
+    <string name="chat_flag_secure">FLAG_SECURE ACTIVE · SCREENSHOTS BLOCKED</string>
+    <string name="chat_timer">Disappearing messages</string>
+    <string name="chat_timer_menu_title">DISAPPEARING MESSAGES</string>
+    <string name="chat_tap_to_retry">NOT SENT · TAP TO RETRY</string>
+    <string name="timer_off">Off</string>
+    <string name="status_pending">Sending</string>
+    <string name="status_failed">Not sent</string>
+    <string name="status_sent">Sent</string>
+    <string name="status_delivered">Delivered</string>
+    <string name="status_read">Read</string>
+    <string name="system_key_changed">Your safety number with %1$s changed. Verify it again.</string>
+    <string name="system_undecryptable">A message could not be decrypted</string>
+    <string name="system_timer_me">You set disappearing messages to %1$s</string>
+    <string name="system_timer_peer">%1$s set disappearing messages to %2$s</string>
+    <string name="system_timer_off_me">You turned off disappearing messages</string>
+    <string name="system_timer_off_peer">%1$s turned off disappearing messages</string>
+
+    <!-- Safety number -->
+    <string name="safety_title">Safety number</string>
+    <string name="safety_explainer">Compare these numbers with %1$s in person or on a call. If they match, nobody is intercepting your messages.</string>
+    <string name="safety_no_key">%1$s hasn\'t published an encryption key yet.</string>
+    <string name="safety_blocks">Fingerprint blocks</string>
+    <string name="safety_mark_verified">Mark as verified</string>
+    <string name="safety_clear_verified">Clear verification</string>
+
+    <!-- Privacy -->
+    <string name="privacy_title">Privacy</string>
+    <string name="privacy_access_control">Access control</string>
+    <string name="privacy_biometric">Biometric unlock</string>
+    <string name="privacy_biometric_body">Fingerprint or face, via Android BiometricPrompt</string>
+    <string name="privacy_biometric_unavailable">No strong biometric is set up on this phone</string>
+    <string name="privacy_biometric_failed">Couldn\'t enable biometric unlock. Try again later.</string>
+    <string name="privacy_change_pin">Change PIN</string>
+    <string name="privacy_change_pin_body">The 6-digit PIN that unlocks this app</string>
+    <string name="privacy_auto_lock">Auto-lock</string>
+    <string name="privacy_auto_lock_body">Lock after this long in the background</string>
+    <string name="auto_lock_immediately">Immediately</string>
+    <string name="privacy_anti_snooping">Anti-snooping</string>
+    <string name="privacy_screenshots">Block screenshots</string>
+    <string name="privacy_screenshots_body">Blocks screenshots, screen recording and the app-switcher preview</string>
+    <string name="privacy_notifications">Masked notifications</string>
+    <string name="privacy_notifications_body">Notifications only ever say \"New message\": no sender, no text</string>
+    <string name="privacy_always_on">ALWAYS ON</string>
+    <string name="privacy_session">Session</string>
+    <string name="privacy_lock_now">Lock now</string>
+    <string name="privacy_erase">Sign out &amp; erase</string>
+    <string name="privacy_erase_body">Deletes all chats, keys and PINs from this phone</string>
+    <string name="privacy_erase_confirm_title">Erase everything?</string>
+    <string name="privacy_erase_confirm_body">All messages, contacts, encryption keys and PINs on this phone will be permanently deleted. This cannot be undone.</string>
+    <string name="privacy_erase_confirm">Erase</string>
+
+    <!-- Change PIN -->
+    <string name="change_pin_current">Enter current PIN</string>
+    <string name="change_pin_new">Enter new PIN</string>
+    <string name="change_pin_confirm">Confirm new PIN</string>
+    <string name="change_pin_same">The new PIN must be different</string>
+    <string name="change_pin_wrong_current">Wrong PIN</string>
+    <string name="change_pin_unavailable">That PIN can\'t be used. Choose another.</string>
+    <string name="change_pin_locked_out">Too many attempts. Try again later.</string>
+
+    <!-- Notifications -->
+    <string name="notification_channel_messages">Messages</string>
+    <string name="notification_new_message">New message</string>
+    <string name="notification_unlock_to_read">Unlock CuberChat to read it</string>
+</resources>
