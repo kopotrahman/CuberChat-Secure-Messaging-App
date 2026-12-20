@@ -4,7 +4,9 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.cuberchat.messenger.data.call.CallManager
 import com.cuberchat.messenger.data.local.ticker
+import com.cuberchat.messenger.domain.call.CallMedia
 import com.cuberchat.messenger.domain.Clock
 import com.cuberchat.messenger.domain.model.ChatMessage
 import com.cuberchat.messenger.domain.model.Contact
@@ -19,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -36,6 +39,7 @@ class ChatViewModel @Inject constructor(
     clock: Clock,
     private val chats: ChatRepository,
     private val contacts: ContactsRepository,
+    private val calls: CallManager,
 ) : ViewModel() {
 
     // Key matches ChatRoute.peerId (type-safe navigation stores arguments by property name).
@@ -76,6 +80,16 @@ class ChatViewModel @Inject constructor(
     fun retry(messageId: String) = launchReportingErrors { chats.retry(messageId) }
 
     fun setTimer(seconds: Long) = launchReportingErrors { chats.setTimer(peerId, seconds) }
+
+    /** True while any call is in progress: only one call at a time. */
+    val inCall: StateFlow<Boolean> = calls.state.map { it?.isActive == true }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    /** Microphone (and camera for video) permission must already be granted. */
+    fun startCall(video: Boolean) {
+        val name = contact.value?.displayName ?: return
+        calls.startCall(peerId, name, if (video) CallMedia.VIDEO else CallMedia.AUDIO)
+    }
 
     /** Called while the chat is on screen and resumed. */
     fun markRead() {

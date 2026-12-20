@@ -27,6 +27,7 @@ import com.cuberchat.messenger.R
 import com.cuberchat.messenger.domain.model.ChatMessage
 import com.cuberchat.messenger.domain.model.MessageStatus
 import com.cuberchat.messenger.domain.model.SystemEvents
+import com.cuberchat.messenger.ui.common.formatCallDuration
 import com.cuberchat.messenger.ui.common.formatCountdown
 import com.cuberchat.messenger.ui.common.formatMessageTime
 import com.cuberchat.messenger.ui.common.timerLabel
@@ -96,7 +97,7 @@ private fun CountdownChip(remainingMs: Long) {
     }
 }
 
-/** Centered notice for key changes, timer changes and undecryptable messages. */
+/** Centered notice for key changes, timer changes, calls and undecryptable messages. */
 @Composable
 fun SystemNotice(code: String, peerName: String) {
     val text = when (val event = SystemEvents.parse(code)) {
@@ -111,6 +112,7 @@ fun SystemNotice(code: String, peerName: String) {
                 else -> stringResource(R.string.system_timer_peer, peerName, label)
             }
         }
+        is SystemEvents.Event.Call -> callNoticeText(event)
         SystemEvents.Event.Unknown -> return
     }
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -123,5 +125,18 @@ fun SystemNotice(code: String, peerName: String) {
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             )
         }
+    }
+}
+
+/** "Outgoing video call · 2:31", "Missed audio call", "Outgoing audio call · no answer". */
+@Composable
+private fun callNoticeText(event: SystemEvents.Event.Call): String {
+    val duration = event.durationSeconds
+    val kind = stringResource(if (event.video) R.string.call_kind_video else R.string.call_kind_audio)
+    return when {
+        duration != null && event.outgoing -> stringResource(R.string.system_call_outgoing, kind, formatCallDuration(duration))
+        duration != null -> stringResource(R.string.system_call_incoming, kind, formatCallDuration(duration))
+        event.outgoing -> stringResource(R.string.system_call_unanswered, kind)
+        else -> stringResource(R.string.system_call_missed, kind)
     }
 }

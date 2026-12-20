@@ -1,0 +1,104 @@
+import { accessToken } from "./googleAuth";
+import type { Env } from "./env";
+
+/**
+ * Minimal Firestore REST client (service account, so security rules do not
+ * apply). Only plain string / timestamp fields are decoded: that is all the
+ * relay needs.
+ */
+export type Fields = Record<string, string>;
+
+interface RestValue {
+  stringValue?: string;
+  timestampValue?: string;
+}
+
+interface RestDocument {
+  name: string;
+  fields?: Record<string, RestValue>;
+}
+
+function base(env: Env): string {
+  return `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`;
+}
+
+/** Firestore document IDs are user-supplied here: reject anything that could change the path. */
+export function isSafeId(id: unknown): id is string {
+  return typeof id === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(id);
+}
+
+export function decodeFields(doc: RestDocument): Fields {
+  const out: Fields = {};
+  for (const [key, value] of Object.entries(doc.fields ?? {})) {
+    const decoded = value.stringValue ?? value.timestampValue;
+    if (decoded !== undefined) out[key] = decoded;
+  }
+  return out;
+}
+
+async function authorized(env: Env, init: RequestInit = {}): Promise<RequestInit> {
+  return {
+    ...init,
+    headers: { ...(init.headers ?? {}), authorization: `Bearer ${await accessToken(env)}` },
+  };
+}
+
+/** @returns the document's fields, or null if it does not exist. */
+export async function getDocument(env: Env, path: string): Promise<Fields | null> {
+  const response = await fetch(`${base(env)}/${path}`, await authorized(env));
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`firestore_get_${response.status}`);
+  return decodeFields((await response.json()) as RestDocument);
+}
+
+export async function deleteDocument(env: Env, path: string): Promise<void> {
+  const response = await fetch(`${base(env)}/${path}`, await authorized(env, { method: "DELETE" }));
+  if (!response.ok && response.status !== 404) throw new Error(`firestore_delete_${response.status}`);
+}
+
+/**
+ * Full resource names of documents in [collectionId] (any parent) whose
+ * `expireAt` is before [before]. Needs the collection-group single-field index
+ * on `expireAt` declared in firestore.indexes.json.
+ */
+export async function findExpired(env: Env, collectionId: string, before: Date, limit: number): Promise<string[]> {
+  const response = await fetch(
+    `${base(env)}:runQuery`,
+    await authorized(env, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        structuredQuery: {
+          from: [{ collectionId, allDescendants: true }],
+          where: {
+            fieldFilter: {
+              field: { fieldPath: "expireAt" },
+              op: "LESS_THAN",
+              value: { timestampValue: before.toISOString() },
+            },
+          },
+          // Only document names are needed.
+          select: { fields: [{ fieldPath: "__name__" }] },
+          limit,
+        },
+      }),
+    }),
+  );
+  if (!response.ok) throw new Error(`firestore_query_${response.status}`);
+  const rows = (await response.json()) as Array<{ document?: RestDocument }>;
+  return rows.flatMap((row) => (row.document ? [row.document.name] : []));
+}
+
+/** Deletes documents by full resource name in one atomic commit (max 500). */
+export async function deleteByNames(env: Env, names: string[]): Promise<void> {
+  if (names.length === 0) return;
+  const response = await fetch(
+    `${base(env)}:commit`,
+    await authorized(env, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ writes: names.map((name) => ({ delete: name })) }),
+    }),
+  );
+  if (!response.ok) throw new Error(`firestore_commit_${response.status}`);
+}

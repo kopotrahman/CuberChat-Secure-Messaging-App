@@ -9,6 +9,11 @@ rules_version = '2';
 //   conversations/{lowUid_highUid}           1:1 conversation, ID = sorted UIDs joined by "_"
 //   conversations/{id}/messages/{messageId}  HPKE ciphertext + routing metadata, immutable
 //   conversations/{id}/receipts/{messageId}  delivered/read receipts, written by the recipient only
+//   calls/{callId}                           1:1 call signaling: HPKE-encrypted SDP offer/answer
+//   calls/{callId}/candidates/{candidateId}  HPKE-encrypted ICE candidates
+//
+// The push relay (push-relay/) and its expiry purge use a service account,
+// which bypasses these rules.
 //
 // Membership of a conversation is derived from its ID, so no extra document
 // read is needed and a chat can be opened before its first message exists.
@@ -72,6 +77,7 @@ service cloud.firestore {
 
       allow delete: if false;
 
+      // FCM token: owner-only. The push relay reads it with a service account.
       match /private/{docId} {
         allow read, delete: if isSelf(uid);
         allow create, update: if isSelf(uid)
@@ -173,6 +179,93 @@ service cloud.firestore {
 
         // The original sender clears a receipt after applying it.
         allow delete: if signedIn() && resource.data.senderId == request.auth.uid;
+      }
+    }
+
+    // ---- Calls -------------------------------------------------------------
+    //
+    // Signaling for WebRTC calls. offer/answer/candidate payloads are HPKE
+    // ciphertext bound to the call ID and sender, so the SDP (and the DTLS
+    // fingerprints that key the media encryption) is never readable or
+    // swappable by anyone else. As with messages, *who* wrote a document is
+    // enforced by these rules (callerId / senderId == auth.uid). The server
+    // sees only who calls whom and the call status.
+
+    // Written as equalities so a query filtered on calleeId == me (or
+    // callerId == me) can be proven safe by the rules engine.
+    function isCallParty(call) {
+      return signedIn() && (call.callerId == request.auth.uid || call.calleeId == request.auth.uid);
+    }
+
+    function callChangeTouches(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+
+    match /calls/{callId} {
+      // Queries must filter on calleeId == me (incoming) or callerId == me.
+      allow read: if isCallParty(resource.data);
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['callerId', 'calleeId', 'scheme', 'offer', 'status', 'createdAt', 'updatedAt', 'expireAt'])
+        && request.resource.data.keys().hasAll(['callerId', 'calleeId', 'scheme', 'offer', 'status', 'createdAt', 'updatedAt', 'expireAt'])
+        && request.resource.data.callerId == request.auth.uid
+        && isNonEmptyString(request.resource.data.calleeId, 128)
+        && request.resource.data.calleeId != request.auth.uid
+        && isNonEmptyString(request.resource.data.scheme, 64)
+        && isNonEmptyString(request.resource.data.offer, 65536)
+        && request.resource.data.status == 'ringing'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.expireAt is timestamp
+        && request.resource.data.expireAt < request.time + duration.value(2, 'd');
+
+      allow update: if isCallParty(resource.data)
+        && request.resource.data.updatedAt == request.time
+        && (
+          // The callee answers a ringing call, exactly once.
+          (request.auth.uid == resource.data.calleeId
+            && resource.data.status == 'ringing'
+            && request.resource.data.status == 'accepted'
+            && !('answer' in resource.data)
+            && isNonEmptyString(request.resource.data.answer, 65536)
+            && callChangeTouches(['status', 'answer', 'updatedAt']))
+          // The callee turns it down (or is already in another call).
+          || (request.auth.uid == resource.data.calleeId
+            && resource.data.status == 'ringing'
+            && request.resource.data.status in ['declined', 'busy']
+            && callChangeTouches(['status', 'updatedAt']))
+          // The caller gives up before an answer.
+          || (request.auth.uid == resource.data.callerId
+            && resource.data.status == 'ringing'
+            && request.resource.data.status == 'missed'
+            && callChangeTouches(['status', 'updatedAt']))
+          // Either side hangs up.
+          || (resource.data.status in ['ringing', 'accepted']
+            && request.resource.data.status == 'ended'
+            && callChangeTouches(['status', 'updatedAt']))
+        );
+
+      // Either side clears the call once it is over.
+      allow delete: if isCallParty(resource.data);
+
+      match /candidates/{candidateId} {
+        function call() {
+          return get(/databases/$(database)/documents/calls/$(callId)).data;
+        }
+
+        allow read, delete: if isCallParty(call());
+
+        allow create: if isCallParty(call())
+          && call().status in ['ringing', 'accepted']
+          && request.resource.data.keys().hasOnly(['senderId', 'payload', 'createdAt', 'expireAt'])
+          && request.resource.data.keys().hasAll(['senderId', 'payload', 'createdAt', 'expireAt'])
+          && request.resource.data.senderId == request.auth.uid
+          && isNonEmptyString(request.resource.data.payload, 8192)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.expireAt is timestamp
+          && request.resource.data.expireAt < request.time + duration.value(2, 'd');
+
+        allow update: if false;
       }
     }
 

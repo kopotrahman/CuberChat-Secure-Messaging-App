@@ -3,6 +3,8 @@ package com.cuberchat.messenger.data.account
 import android.app.NotificationManager
 import android.content.Context
 import com.cuberchat.messenger.crypto.IdentityKeyProvider
+import com.cuberchat.messenger.data.call.CallManager
+import com.cuberchat.messenger.data.push.InboxChecker
 import com.cuberchat.messenger.data.push.PushTokenRegistrar
 import com.cuberchat.messenger.domain.repository.AuthRepository
 import com.cuberchat.messenger.vault.BiometricVaultKey
@@ -25,13 +27,17 @@ class AccountEraser @Inject constructor(
     private val biometric: BiometricVaultKey,
     private val identity: IdentityKeyProvider,
     private val pushTokens: PushTokenRegistrar,
+    private val inbox: InboxChecker,
+    private val calls: CallManager,
 ) {
     suspend fun eraseAndSignOut() {
+        calls.hangUp()
         auth.currentUserIdOrNull()?.let { uid ->
             runCatching { pushTokens.unregister(uid) }.onFailure { Timber.w("Token removal failed") }
         }
         vault.erase()
         biometric.disable()
+        inbox.clear()
         identity.destroy()
         context.getSystemService(NotificationManager::class.java)?.cancelAll()
         auth.signOut()

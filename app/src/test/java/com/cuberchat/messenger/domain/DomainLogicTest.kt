@@ -58,4 +58,27 @@ class DomainLogicTest {
         assertEquals(SystemEvents.Event.KeyChanged, SystemEvents.parse(SystemEvents.KEY_CHANGED))
         assertEquals(SystemEvents.Event.Unknown, SystemEvents.parse("garbage"))
     }
+
+    @Test
+    fun `call records parse`() {
+        assertEquals(
+            SystemEvents.Event.Call(video = true, outgoing = true, durationSeconds = 151),
+            SystemEvents.parse(SystemEvents.call(video = true, outgoing = true, durationSeconds = 151)),
+        )
+        assertEquals(
+            SystemEvents.Event.Call(video = false, outgoing = false, durationSeconds = null),
+            SystemEvents.parse(SystemEvents.call(video = false, outgoing = false, durationSeconds = null)),
+        )
+        assertEquals(SystemEvents.Event.Unknown, SystemEvents.parse("call:x:o:5"))
+        assertEquals(SystemEvents.Event.Unknown, SystemEvents.parse("call:v:o:abc"))
+        assertEquals(SystemEvents.Event.Unknown, SystemEvents.parse("call:v:o"))
+    }
+
+    @Test
+    fun `call durations format like a phone`() {
+        assertEquals("0:00", com.cuberchat.messenger.ui.common.formatCallDuration(0))
+        assertEquals("0:42", com.cuberchat.messenger.ui.common.formatCallDuration(42))
+        assertEquals("12:05", com.cuberchat.messenger.ui.common.formatCallDuration(725))
+        assertEquals("1:02:09", com.cuberchat.messenger.ui.common.formatCallDuration(3729))
+    }
 }

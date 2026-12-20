@@ -14,33 +14,33 @@ import kotlinx.coroutines.launch
 import timber.log.Timber
 
 /**
- * Handles the data-only "you have mail" ping. It never decrypts anything:
- * it shows the masked notification and acknowledges delivery.
+ * Handles the data-only pings sent by the push relay. It never decrypts
+ * anything: it shows a masked notification and, for messages, acknowledges
+ * delivery from routing metadata alone.
  */
 @AndroidEntryPoint
 class CuberChatMessagingService : FirebaseMessagingService() {
 
     @Inject lateinit var auth: AuthRepository
     @Inject lateinit var vault: VaultManager
-    @Inject lateinit var notifier: MessageNotifier
-    @Inject lateinit var acknowledger: LockedDeliveryAcknowledger
+    @Inject lateinit var inbox: InboxChecker
+    @Inject lateinit var callNotifier: CallNotifier
     @Inject lateinit var tokens: PushTokenRegistrar
     @Inject @ApplicationScope lateinit var scope: CoroutineScope
 
     override fun onMessageReceived(message: RemoteMessage) {
-        if (message.data[KEY_TYPE] != TYPE_NEW_MESSAGE) return
-        val uid = auth.currentUserIdOrNull() ?: return
-
-        val session = vault.session.value
+        if (auth.currentUserIdOrNull() == null) return
         val inForeground = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
-        // While the real vault is open in the foreground, the sync engine shows it live.
-        // While the decoy is open, a notification would hint that another vault exists.
-        val suppress = session != null && (session.isDecoy || inForeground)
-        if (!suppress) notifier.showNewMessage()
-
-        scope.launch {
-            runCatching { acknowledger.acknowledgePending(uid) }
-                .onFailure { Timber.w("Acknowledge failed: %s", it.javaClass.simpleName) }
+        when (message.data[KEY_TYPE]) {
+            TYPE_NEW_MESSAGE -> scope.launch {
+                runCatching { inbox.check(pushed = true, appInForeground = inForeground) }
+                    .onFailure { Timber.w("Inbox check failed: %s", it.javaClass.simpleName) }
+            }
+            // Only while locked: ring, and let the user unlock to see who is calling.
+            // With the real vault open, IncomingCallWatcher already rings (and notifies
+            // if backgrounded). With the decoy open, a call notification would hint that
+            // another vault exists.
+            TYPE_INCOMING_CALL -> if (vault.session.value == null) callNotifier.showIncoming()
         }
     }
 
@@ -54,5 +54,6 @@ class CuberChatMessagingService : FirebaseMessagingService() {
     private companion object {
         const val KEY_TYPE = "type"
         const val TYPE_NEW_MESSAGE = "new_message"
+        const val TYPE_INCOMING_CALL = "incoming_call"
     }
 }

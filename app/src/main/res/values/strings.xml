@@ -157,4 +157,40 @@
     <string name="notification_channel_messages">Messages</string>
     <string name="notification_new_message">New message</string>
     <string name="notification_unlock_to_read">Unlock CuberChat to read it</string>
+    <string name="notification_channel_calls">Incoming calls</string>
+    <string name="notification_channel_ongoing_call">Ongoing call</string>
+    <string name="notification_incoming_call">Incoming call</string>
+    <string name="notification_unlock_to_answer">Unlock CuberChat to answer</string>
+    <string name="notification_call_in_progress">Call in progress</string>
+
+    <!-- Calls -->
+    <string name="call_voice">Voice call</string>
+    <string name="call_video">Video call</string>
+    <string name="call_kind_audio">voice call</string>
+    <string name="call_kind_video">video call</string>
+    <string name="call_status_calling">Calling…</string>
+    <string name="call_status_incoming_audio">Incoming voice call</string>
+    <string name="call_status_incoming_video">Incoming video call</string>
+    <string name="call_status_connecting">Connecting…</string>
+    <string name="call_status_ended">Call ended</string>
+    <string name="call_end_declined">Declined</string>
+    <string name="call_end_rejected">Call declined</string>
+    <string name="call_end_busy">Busy on another call</string>
+    <string name="call_end_no_answer">No answer</string>
+    <string name="call_end_missed">Missed call</string>
+    <string name="call_end_failed">Call failed. Check your connection.</string>
+    <string name="call_accept">Accept</string>
+    <string name="call_decline">Decline</string>
+    <string name="call_hang_up">Hang up</string>
+    <string name="call_mute">Mute</string>
+    <string name="call_unmute">Unmute</string>
+    <string name="call_speaker">Speaker</string>
+    <string name="call_camera">Camera</string>
+    <string name="call_flip_camera">Flip camera</string>
+    <string name="call_e2ee">END-TO-END ENCRYPTED CALL</string>
+    <string name="call_permission_needed">CuberChat needs microphone access to make calls.</string>
+    <string name="system_call_outgoing">Outgoing %1$s · %2$s</string>
+    <string name="system_call_incoming">Incoming %1$s · %2$s</string>
+    <string name="system_call_unanswered">Outgoing %1$s · no answer</string>
+    <string name="system_call_missed">Missed %1$s</string>
 </resources>

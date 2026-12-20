@@ -32,6 +32,8 @@ object CipherColors {
     val ReadTick = Color(0xFF38BDF8)
     val Danger = Color(0xFFFFB4AB)
     val DangerContainer = Color(0xFF93000A)
+    /** Hang-up / decline button. */
+    val CallEnd = Color(0xFFE5484D)
 }
 
 private val ColorScheme = darkColorScheme(

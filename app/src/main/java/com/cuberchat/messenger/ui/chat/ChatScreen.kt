@@ -51,6 +51,7 @@ import com.cuberchat.messenger.R
 import com.cuberchat.messenger.domain.model.ChatMessage
 import com.cuberchat.messenger.domain.model.DisappearingTimer
 import com.cuberchat.messenger.domain.model.MessageKind
+import com.cuberchat.messenger.ui.call.rememberCallPermissionRequest
 import com.cuberchat.messenger.ui.common.CipherCard
 import com.cuberchat.messenger.ui.common.EmptyState
 import com.cuberchat.messenger.ui.common.timerLabel
@@ -71,6 +72,8 @@ fun ChatScreen(
     val composer by viewModel.composer.collectAsStateWithLifecycle()
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val peerName = contact?.displayName.orEmpty()
+    val inCall by viewModel.inCall.collectAsStateWithLifecycle()
+    val requestCallPermissions = rememberCallPermissionRequest()
 
     // Read receipts only while the chat is actually visible.
     LaunchedEffect(messages, lifecycleState) {
@@ -101,6 +104,13 @@ fun ChatScreen(
                     }
                 },
                 actions = {
+                    val canCall = contact != null && !inCall
+                    IconButton(onClick = { requestCallPermissions(false) { viewModel.startCall(video = false) } }, enabled = canCall) {
+                        Icon(painterResource(R.drawable.ic_call), stringResource(R.string.call_voice), tint = callTint(canCall))
+                    }
+                    IconButton(onClick = { requestCallPermissions(true) { viewModel.startCall(video = true) } }, enabled = canCall) {
+                        Icon(painterResource(R.drawable.ic_videocam), stringResource(R.string.call_video), tint = callTint(canCall))
+                    }
                     IconButton(onClick = { onOpenSafetyNumber(viewModel.peerId) }) {
                         Icon(painterResource(R.drawable.ic_fingerprint), stringResource(R.string.safety_title), tint = CipherColors.TextPrimary)
                     }
@@ -245,3 +255,5 @@ private fun TimerButton(timerSeconds: Long, onTimerSelected: (Long) -> Unit) {
         }
     }
 }
+
+private fun callTint(enabled: Boolean): Color = if (enabled) CipherColors.TextPrimary else CipherColors.TextMuted.copy(alpha = 0.5f)

@@ -1,0 +1,17 @@
+# CuberChat push relay (Cloudflare Workers, free plan).
+# Secrets are NOT stored here. Set them with:
+#   npx wrangler secret put GOOGLE_SERVICE_ACCOUNT_JSON
+#   npx wrangler secret put TURN_KEY_ID          (optional, Cloudflare Realtime TURN)
+#   npx wrangler secret put TURN_KEY_API_TOKEN   (optional)
+name = "cuberchat-push-relay"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[vars]
+# Your Firebase project ID (the same one as in app/google-services.json).
+FIREBASE_PROJECT_ID = "cuberchat-eea6a"
+
+# Replaces the Firestore TTL policy, which needs billing: every 15 minutes,
+# delete expired message, call and candidate documents.
+[triggers]
+crons = ["*/15 * * * *"]

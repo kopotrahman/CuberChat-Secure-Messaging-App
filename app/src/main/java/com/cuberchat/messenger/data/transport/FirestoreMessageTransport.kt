@@ -6,6 +6,7 @@ import com.cuberchat.messenger.data.firebase.FirestoreSchema.MessageFields
 import com.cuberchat.messenger.data.firebase.FirestoreSchema.ReceiptFields
 import com.cuberchat.messenger.data.firebase.firebaseCall
 import com.cuberchat.messenger.data.firebase.toDomainError
+import com.cuberchat.messenger.data.push.PushRelayClient
 import com.cuberchat.messenger.domain.Clock
 import com.cuberchat.messenger.domain.ConversationIds
 import com.cuberchat.messenger.domain.model.MessageStatus
@@ -40,6 +41,7 @@ class FirestoreMessageTransport @Inject constructor(
     private val firestore: FirebaseFirestore,
     private val codec: PayloadCodec,
     private val clock: Clock,
+    private val pushRelay: PushRelayClient,
 ) : MessageTransport {
 
     private fun conversation(id: String) = firestore.collection(FirestoreSchema.CONVERSATIONS).document(id)
@@ -72,6 +74,8 @@ class FirestoreMessageTransport @Inject constructor(
                 .commit()
                 .await()
         }
+        // Acknowledged by the server: ask the relay to wake the recipient (content-free push).
+        pushRelay.notifyMessage(message.conversationId, message.id)
     }
 
     override fun incoming(selfId: String): Flow<List<IncomingMessage>> =

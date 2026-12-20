@@ -11,15 +11,19 @@ notifications. See [SECURITY.md](SECURITY.md) for the security design and its li
 | Architecture | Single activity, MVVM, ui / domain / data layers, Hilt, Coroutines + Flow |
 | Local storage | Room + SQLCipher, two vault databases |
 | Crypto | Google Tink: HPKE X25519 / HKDF-SHA256 / AES-256-GCM |
-| Backend | Firebase Auth (email), Firestore (transport only), FCM, one Cloud Function |
+| Backend | Firebase **Spark (free) plan**: Auth (email), Firestore (transport only), FCM |
+| Push relay | `push-relay/`: a Cloudflare Worker (free plan) that sends FCM pushes, mints TURN credentials and purges expired data |
+| Calls | WebRTC (`io.getstream:stream-webrtc-android`), Firestore signaling, HPKE-encrypted SDP/ICE |
 
 ## 1. Setup
 
 ### Prerequisites
 - Android Studio (current stable) with Android SDK Platform **37.2**
 - JDK 17+ (Android Studio's bundled JBR works)
-- Node.js 22 and the Firebase CLI: `npm install -g firebase-tools`
-- A Firebase project on the **Blaze** plan (Cloud Functions and TTL policies require it)
+- Node.js 22+ and the Firebase CLI: `npm install -g firebase-tools`
+- A Firebase project. The free **Spark** plan is enough: nothing here needs
+  Cloud Functions or a billing account.
+- A free Cloudflare account, for the push relay (recommended; see below)
 
 ### Firebase project
 1. In the [Firebase console](https://console.firebase.google.com) create a project.
@@ -34,28 +38,63 @@ notifications. See [SECURITY.md](SECURITY.md) for the security design and its li
    start without it.)
 5. **Cloud Messaging:** nothing to configure; FCM is enabled by default.
 
-### Deploy rules, indexes, TTL policy and the function
+### Deploy rules and indexes
 From the repository root:
 ```bash
 firebase login
 firebase use --add                # select your project
-npm --prefix functions install
-firebase deploy --only firestore:rules,firestore:indexes,functions
+firebase deploy --only firestore:rules,firestore:indexes
 ```
 - `firestore.rules`: access control (see section 4).
-- `firestore.indexes.json`: the collection-group indexes used for incoming
-  messages and receipts, **and the TTL policy on `messages.expireAt`**.
-- `functions/`: `notifyRecipient`, which sends the data-only push.
+- `firestore.indexes.json`: the collection-group indexes for incoming messages
+  and receipts, and the `expireAt` indexes the relay's purge job queries.
 
-**Check the TTL policy:** in the console under *Firestore → Time-to-live* you
-should see `messages` / `expireAt` as *Serving*. If it is missing, add it there
-by hand (collection group `messages`, field `expireAt`). It can take a few
-minutes to become active.
+### Deploy the push relay (free)
+Cloud Functions and Firestore TTL both need the paid Blaze plan. The relay does
+their jobs on Cloudflare's free plan (100,000 requests a day):
+
+| Job | Before (Blaze) | Now (Spark) |
+|---|---|---|
+| "New message" push | Cloud Function on message create | App asks the relay after sending; relay calls the FCM HTTP v1 API |
+| Expired-data deletion | Firestore TTL policy | Relay cron every 15 min, plus the recipient's phone |
+| Incoming-call push | (none) | App asks the relay after placing a call |
+| TURN credentials | (none) | Relay, optional |
+
+1. **Service-account key.** Firebase console → *Project settings → Service
+   accounts → Generate new private key*. Keep the downloaded JSON safe and out
+   of git; it is an admin key for the whole project.
+2. **Deploy:**
+   ```bash
+   cd push-relay
+   npm install
+   npx wrangler login
+   # Set FIREBASE_PROJECT_ID in wrangler.toml if it is not cuberchat-eea6a.
+   npx wrangler secret put GOOGLE_SERVICE_ACCOUNT_JSON < /path/to/service-account.json
+   npx wrangler deploy               # prints https://cuberchat-push-relay.<you>.workers.dev
+   ```
+3. **Point the app at it.** In `local.properties` (git-ignored) add:
+   ```
+   cuberchat.pushRelayUrl=https://cuberchat-push-relay.<you>.workers.dev
+   ```
+   and rebuild.
+4. **Optional: TURN for calls.** Without TURN, calls between two phones on
+   strict networks (many mobile carriers, corporate Wi-Fi) may fail to connect.
+   In the Cloudflare dashboard create a *Realtime → TURN* key (free tier), then:
+   ```bash
+   npx wrangler secret put TURN_KEY_ID
+   npx wrangler secret put TURN_KEY_API_TOKEN
+   ```
+
+**Without the relay** the app still works: messages arrive whenever the
+recipient opens the app, and a background check every 15 minutes shows the
+"New message" notification. Calls then only ring while the callee has the app
+open and unlocked.
 
 ### Build and run
 ```bash
 ./gradlew assembleDebug           # debug APK: app/build/outputs/apk/debug/
-./gradlew testDebugUnitTest       # 48 JVM tests (crypto, vault, backoff, expiry)
+./gradlew testDebugUnitTest       # 74 JVM tests (crypto, vault, backoff, expiry, calls, inbox)
+(cd push-relay && npm test)       # relay authorization tests
 ./gradlew connectedDebugAndroidTest   # on a device: proves vault files are unreadable without the key
 ./gradlew assembleRelease         # R8-minified release build (configure signing first)
 ```
@@ -77,14 +116,16 @@ flowchart TB
         Crypto["CryptoService<br/>Tink HPKE"]
         KS["Android Keystore<br/>identity key · metadata key · biometric key"]
         FCMsvc["MessagingService<br/>masked notification + delivered receipt"]
+        Calls["CallManager<br/>WebRTC + encrypted signaling"]
     end
 
-    subgraph Firebase
+    subgraph Firebase["Firebase (Spark plan)"]
         Auth["Auth (email)"]
         FS[("Firestore<br/>ciphertext + routing only")]
-        Fn["Cloud Function<br/>notifyRecipient"]
         FCM["FCM"]
     end
+
+    Relay["Push relay<br/>(Cloudflare Worker)"]
 
     UI --> VM --> Repo
     Repo -->|reads/writes| DB
@@ -96,8 +137,14 @@ flowchart TB
     Sync -->|stores decrypted| DB
     Transport --> Crypto
     Transport <-->|ciphertext| FS
-    FS -->|onCreate message| Fn --> FCM -->|data-only ping| FCMsvc
+    Transport -->|"notify(messageId)"| Relay
+    Calls -->|"encrypted offer/answer/ICE"| FS
+    Calls -->|"notify(callId), ICE servers"| Relay
+    Relay -->|"verify sender"| FS
+    Relay -->|"HTTP v1 send"| FCM -->|data-only ping| FCMsvc
+    Relay -.->|"cron: purge expired"| FS
     FCMsvc -->|delivered receipt| FS
+    Calls <-.->|"DTLS-SRTP media, peer to peer"| Peer(("Other phone"))
     Repo --> Auth
 ```
 
@@ -105,8 +152,10 @@ flowchart TB
 1. *Send:* the message is saved in the local vault (status *pending*),
    HPKE-encrypted to the recipient's public key, written to
    `conversations/{id}/messages/{msgId}`, then marked *sent* when Firestore acknowledges the write.
-2. The Cloud Function sends the recipient a content-free push. The recipient's
-   phone shows "New message" and writes a *delivered* receipt, without decrypting anything.
+2. The sender's app asks the push relay to notify the recipient. The relay
+   confirms the caller wrote that message, then sends a content-free push.
+   The recipient's phone shows "New message" and writes a *delivered* receipt,
+   without decrypting anything.
 3. When the recipient unlocks the real vault, the sync engine downloads,
    decrypts and stores the message, then **deletes the server copy**.
 4. Opening the chat writes a *read* receipt. The sender's ticks update from
@@ -121,7 +170,10 @@ flowchart TB
 | `data/local/` | Room entities and DAOs; SQLCipher database factory |
 | `data/transport/` | Firestore transport and HPKE payload codec |
 | `data/sync/` | Firestore → Room sync for the real vault |
-| `data/push/` | FCM service, masked notifications, token registration |
+| `data/push/` | FCM service, push-relay client, masked notifications, inbox check, token registration |
+| `data/call/` | `CallManager`, WebRTC session, encrypted signaling over Firestore, audio routing, foreground service |
+| `domain/call/` | Call models, encrypted signal format, call policy (timeouts, status transitions) |
+| `ui/call/` | Call screen overlay, video renderer, permission request |
 | `data/expiry/` | Purge of expired messages (in-app loop + WorkManager) |
 | `domain/` | Models, repository interfaces, validation |
 | `ui/` | Compose screens and ViewModels |
@@ -139,6 +191,8 @@ flowchart TB
 | 6 | Data-only FCM ping, sent / delivered / read ticks | ✅ |
 | 7 | Duress PIN opens a decoy vault with plausible chats; two indistinguishable slots | ✅ |
 | – | No backups, R8 in release, no logs in release | ✅ |
+| 8 | Works on the free Spark plan: push relay (FCM HTTP v1), relay cron purge, 15-min inbox fallback | ✅ |
+| 9 | Audio and video calls: WebRTC peer to peer, HPKE-encrypted signaling, masked incoming-call notification, call history in chat, decoy-safe | ✅ |
 
 ## 4. Firestore access rules (summary)
 
@@ -150,7 +204,11 @@ flowchart TB
 - Receipts are writable **only by the recipient** and only move forward
   (delivered → read). The original sender may delete them.
 - FCM tokens (`users/{uid}/private/device`) are readable only by their owner
-  and the Cloud Function.
+  and the push relay (service account).
+- Calls (`calls/{id}`) are readable only by caller and callee. Only the caller
+  creates one, only the callee answers, declines or reports busy (once, while
+  ringing), and either side may end or delete it. Offer, answer and ICE
+  candidates are ciphertext.
 
 ## 5. How to test each feature on a device
 
@@ -195,6 +253,35 @@ Use two phones (or a phone and an emulator with Google Play), accounts **A** and
    enter the real PIN: the message is there.
 4. Biometric unlock always opens the real vault.
 
+**Push on the free plan**
+1. With the relay deployed and `cuberchat.pushRelayUrl` set, lock B (or swipe
+   it away). A sends a message: B shows "New message" within seconds.
+2. In the Cloudflare dashboard, *Workers → cuberchat-push-relay → Logs*, you see
+   `POST /v1/notify/message` with status 200 and no message content.
+3. Without the relay: build without `cuberchat.pushRelayUrl`, lock B, send from
+   A. The notification appears within ~15 minutes (the periodic check; Android
+   may stretch this in battery saver / Doze). Opening B delivers it at once.
+
+**Voice and video calls**
+1. A opens the chat with B and taps the phone icon. A sees "Calling…" and hears
+   a ringback tone.
+2. With B's app unlocked: B's phone rings and shows A's name with Accept / Decline.
+   With B locked: B gets a masked "Incoming call" notification (no name).
+   Unlocking B shows the call.
+3. B taps Accept and allows the microphone: both see a running timer. Try
+   Mute, Speaker (voice calls start on the earpiece; the screen turns off near your ear).
+4. Repeat with the camera icon: B sees A's video full-screen and its own
+   preview top-right. Try Camera off and Flip camera.
+5. Hang up on either side: both see "Call ended", and the chat shows
+   "Outgoing video call · 0:42" / "Incoming video call · 0:42".
+6. Let a call ring out: A sees "No answer", B's chat shows "Missed voice call".
+7. Decoy: unlock with the duress PIN and call a decoy contact. It rings, then
+   "No answer". Nothing appears in Firestore's `calls` collection. Calls from
+   real contacts never ring inside the decoy.
+8. In Firestore, open `calls/…` during a call: `offer`, `answer` and the
+   `candidates` payloads are base64 ciphertext. The document disappears after
+   the call.
+
 **Anti-snooping**
 1. Try a screenshot anywhere in the app (including dialogs): blocked.
 2. Open the app switcher: the CuberChat preview is blank.
@@ -213,5 +300,13 @@ Use two phones (or a phone and an emulator with Google Play), accounts **A** and
   before going live.
 - **Instrumented tests** (`VaultDatabaseEncryptionTest`) compile but need a
   device or emulator to run.
-- Not built: calls, groups, attachments, multi-device, account recovery
+- **Calls, not yet built:** group calls, switching voice ↔ video mid-call, a
+  "minimise" button to chat during a call, Bluetooth headset routing, and
+  Android Telecom integration (showing in the system call log, car/watch
+  controls). Calls are untested on real devices in this repository; test steps
+  are above.
+- **Without TURN** some calls between strict networks will not connect.
+- **Firestore rules tests** for `calls` were run against the emulator during
+  development, but the suite is not part of the repository yet.
+- Not built: groups, attachments, multi-device, account recovery
   (see SECURITY.md §7).

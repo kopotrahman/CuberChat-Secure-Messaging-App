@@ -1,7 +1,7 @@
 package com.cuberchat.messenger.data.firebase
 
 /**
- * Collection and field names. Keep in sync with `firestore.rules` and `functions/src/index.ts`.
+ * Collection and field names. Keep in sync with `firestore.rules` and `push-relay/src/`.
  *
  * ```
  * emailIndex/{sha256(email)}                    { uid } (exact-match lookup, no listing)
@@ -11,6 +11,8 @@ package com.cuberchat.messenger.data.firebase
  * conversations/{lowUid_highUid}                ConversationFields
  * conversations/{id}/messages/{messageId}       MessageFields (ciphertext only)
  * conversations/{id}/receipts/{messageId}       ReceiptFields
+ * calls/{callId}                                CallFields (encrypted SDP offer/answer)
+ * calls/{callId}/candidates/{candidateId}       CandidateFields (encrypted ICE candidate)
  * ```
  */
 internal object FirestoreSchema {
@@ -23,6 +25,8 @@ internal object FirestoreSchema {
     const val CONVERSATIONS = "conversations"
     const val MESSAGES = "messages"
     const val RECEIPTS = "receipts"
+    const val CALLS = "calls"
+    const val CANDIDATES = "candidates"
 
     object UserFields {
         const val UID = "uid"
@@ -56,6 +60,28 @@ internal object FirestoreSchema {
         const val PAYLOAD = "payload"
         const val SENT_AT = "sentAt"
         /** Firestore TTL policy field: the server deletes the document after this time. */
+        const val EXPIRE_AT = "expireAt"
+    }
+
+    /** `calls/{callId}`: one 1:1 call's signaling. offer/answer are HPKE ciphertext. */
+    object CallFields {
+        const val CALLER_ID = "callerId"
+        const val CALLEE_ID = "calleeId"
+        const val SCHEME = "scheme"
+        const val OFFER = "offer"
+        const val ANSWER = "answer"
+        const val STATUS = "status"
+        const val CREATED_AT = "createdAt"
+        const val UPDATED_AT = "updatedAt"
+        /** Purged by the push relay's cron after this time. */
+        const val EXPIRE_AT = "expireAt"
+    }
+
+    /** `calls/{callId}/candidates/{candidateId}`: one HPKE-encrypted ICE candidate. */
+    object CandidateFields {
+        const val SENDER_ID = "senderId"
+        const val PAYLOAD = "payload"
+        const val CREATED_AT = "createdAt"
         const val EXPIRE_AT = "expireAt"
     }
 

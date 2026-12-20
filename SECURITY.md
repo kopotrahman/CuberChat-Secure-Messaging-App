@@ -38,6 +38,20 @@ chat shows "safety number changed" and the contact loses its *verified* badge.
 **Push notifications** are data-only "you have mail" pings with no sender, no
 text and no IDs. The phone fetches and decrypts messages itself.
 
+They are sent by the **push relay** (`push-relay/`, a Cloudflare Worker), which
+replaces the Cloud Function so the project runs on Firebase's free Spark plan.
+After the server accepts a message, the sender's app tells the relay the
+message's ID, signed in with its Firebase ID token. The relay checks that the
+caller really wrote that message, then sends the content-free push through the
+FCM HTTP v1 API. The relay sees only routing metadata (UIDs and document IDs,
+the same as Firebase); it never sees ciphertext or plaintext. The Google
+service-account key that FCM requires is stored only as a relay secret: it is
+**not** in the app, because anyone can unpack an APK, and that key grants full
+administrator access to the Firebase project.
+
+Without the relay (or if a push is lost), a background check every 15 minutes
+looks for waiting messages and shows the same masked notification.
+
 ## 2. Storage on the phone
 
 - **Encrypted databases.** All chats, contacts and settings live in
@@ -103,8 +117,36 @@ Per-chat timer (off, 30 s, 5 min, 1 h, 1 day, 7 days), shared with the other
 person as an encrypted control message. Expired messages are hidden by every
 database query the moment they expire, deleted every 15 s while unlocked, and
 deleted by a background job. On the server, recipients delete each message as
-soon as it is stored on their phone, and a Firestore TTL policy deletes anything
-left over after the timer (or after 30 days if undelivered).
+soon as it is stored on their phone. Anything left over after the timer (or
+after 30 days if undelivered) is deleted by the push relay's cron job every
+15 minutes, and also by the recipient's phone the next time it checks its inbox.
+(Firestore's own TTL policy would do this too, but it needs a billing account;
+it can be re-enabled after moving to the Blaze plan.)
+
+## 6b. Audio and video calls
+
+| Item | Choice |
+|---|---|
+| Media | WebRTC, peer to peer, encrypted with DTLS-SRTP (mandatory in WebRTC) |
+| Signaling | The SDP offer/answer and every ICE candidate are HPKE-encrypted to the other person's identity key (same suite as messages) before they are written to Firestore |
+| Associated data | `callId + part + senderId` with its own domain label, so an offer cannot be replayed as an answer, moved to another call, or confused with a chat message |
+| NAT traversal | Public STUN servers; optional TURN through the relay (Cloudflare Realtime TURN, short-lived credentials) |
+
+The SDP contains the DTLS certificate fingerprints that key the media
+encryption, so encrypting it keeps those fingerprints confidential and bound
+to the call. A TURN server, when used, forwards packets it cannot decrypt.
+
+**What the server sees per call:** caller and callee UIDs, when the call was
+placed and answered, and how it ended (`ringing`, `accepted`, `declined`,
+`busy`, `missed`, `ended`). Call documents are deleted when the call ends and
+purged by the relay after 24 hours at the latest.
+
+**Duress and locking:** incoming calls only ring while the real vault is open
+or the app is locked (then as a masked "Incoming call" notification; the caller
+is shown only after unlocking). The decoy never rings, and a call placed from
+the decoy goes nowhere: it rings unanswered without touching the network. A
+call stays connected if the app locks; it is shown again only in the vault it
+belongs to. `FLAG_SECURE` also covers call video.
 
 ## 7. Known limits
 
@@ -123,9 +165,15 @@ making promises to end users.
    message, not who wrote it. Firestore rules stop users from impersonating each
    other, but someone with administrator access to the Firebase project could
    inject a message that appears to come from a contact. Comparing safety
-   numbers detects key substitution, not message injection.
+   numbers detects key substitution, not message injection. The same applies
+   to calls: such an administrator could forge call signaling and sit in the
+   middle of a call. Fixing this needs a signing key per user (a later phase).
 4. **Metadata is visible to the server.** Who talks to whom, when, and roughly
-   how long messages are. Push delivery goes through Google FCM.
+   how long messages are. Push delivery goes through Google FCM, and the push
+   relay (Cloudflare) sees the same routing metadata as Firebase.
+   - **Calls reveal IP addresses.** Peer-to-peer calls let each side learn the
+     other's IP address (as with most calling apps). Forcing every call through
+     TURN would hide it, at the cost of quality and bandwidth; not done yet.
 5. **6-digit PIN.** A million possibilities. Protection relies on the Keystore
    binding plus rate limiting. A forensic lab able to extract Keystore keys from
    the phone's secure hardware could brute-force the PIN offline.
@@ -140,5 +188,7 @@ making promises to end users.
 8. **Lookup by exact email.** Users find each other by exact email address.
    The directory cannot be browsed, but someone who guesses an email can
    confirm the person uses CuberChat.
-9. **Server deletion is not instant.** Firestore TTL deletion usually happens
-   within 24 hours of expiry, not at the exact second.
+9. **Server deletion is not instant.** The relay's purge runs every 15 minutes,
+   so an expired, undelivered message can stay on the server up to ~15 minutes
+   past its expiry (longer if the relay is not deployed and the recipient's
+   phone is offline).

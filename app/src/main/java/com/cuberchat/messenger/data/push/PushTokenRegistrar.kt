@@ -12,7 +12,7 @@ import kotlinx.coroutines.tasks.await
 
 /**
  * Stores this device's FCM token at `users/{uid}/private/device`, readable only
- * by its owner and by the Cloud Function (admin SDK). Single device per account.
+ * by its owner and by the push relay (service account). Single device per account.
  */
 @Singleton
 class PushTokenRegistrar @Inject constructor(private val firestore: FirebaseFirestore) {

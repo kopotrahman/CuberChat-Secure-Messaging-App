@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     // AGP 9 compiles Kotlin itself (built-in Kotlin), so no kotlin-android plugin is applied.
     alias(libs.plugins.android.application)
@@ -23,6 +25,12 @@ android {
         versionCode = 1
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Base URL of the push relay (push-relay/, a Cloudflare Worker). Set it in the
+        // git-ignored local.properties as `cuberchat.pushRelayUrl=https://<name>.workers.dev`.
+        // Empty = no relay: the app falls back to a periodic inbox check, and calls
+        // ring only while the callee has the app open and unlocked.
+        buildConfigField("String", "PUSH_RELAY_URL", "\"${localProperty("cuberchat.pushRelayUrl")}\"")
     }
 
     buildTypes {
@@ -96,6 +104,7 @@ dependencies {
     implementation(libs.androidx.biometric)
     implementation(libs.androidx.work.runtime)
     implementation(libs.zxing.core)
+    implementation(libs.stream.webrtc.android)
 
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.play.services)
@@ -112,4 +121,12 @@ dependencies {
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.kotlinx.coroutines.test)
+}
+
+/** Reads [key] from the git-ignored local.properties; "" when absent. */
+fun localProperty(key: String): String {
+    val file = rootProject.file("local.properties")
+    if (!file.exists()) return ""
+    val properties = Properties().apply { file.inputStream().use { load(it) } }
+    return properties.getProperty(key, "").trim().trimEnd('/')
 }

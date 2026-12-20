@@ -49,3 +49,8 @@
 -keep,includedescriptorclasses class com.cuberchat.messenger.**$$serializer { *; }
 
 # Firestore documents are mapped by hand (no toObject()), so model classes need no rules.
+
+# ---- WebRTC --------------------------------------------------------------------
+# Native code (libjingle_peerconnection_so) calls back into org.webrtc by name via JNI.
+-keep class org.webrtc.** { *; }
+-dontwarn org.webrtc.**
