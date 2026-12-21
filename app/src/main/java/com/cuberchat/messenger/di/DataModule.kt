@@ -5,6 +5,7 @@ import com.cuberchat.messenger.crypto.CryptoService
 import com.cuberchat.messenger.crypto.HpkeCryptoService
 import com.cuberchat.messenger.crypto.IdentityKeyProvider
 import com.cuberchat.messenger.data.auth.FirebaseAuthRepository
+import com.cuberchat.messenger.data.auth.RelayPasswordResetRepository
 import com.cuberchat.messenger.data.chat.LocalChatRepository
 import com.cuberchat.messenger.data.contacts.LocalContactsRepository
 import com.cuberchat.messenger.data.local.SqlCipherDatabaseFactory
@@ -16,6 +17,7 @@ import com.cuberchat.messenger.data.user.FirestoreUserRepository
 import com.cuberchat.messenger.domain.Clock
 import com.cuberchat.messenger.domain.SystemClock
 import com.cuberchat.messenger.domain.repository.AuthRepository
+import com.cuberchat.messenger.domain.repository.PasswordResetRepository
 import com.cuberchat.messenger.domain.repository.ChatRepository
 import com.cuberchat.messenger.domain.repository.ContactsRepository
 import com.cuberchat.messenger.domain.repository.UserRepository
@@ -35,6 +37,7 @@ abstract class DataModule {
     @Binds abstract fun bindClock(impl: SystemClock): Clock
 
     @Binds abstract fun bindAuthRepository(impl: FirebaseAuthRepository): AuthRepository
+    @Binds abstract fun bindPasswordReset(impl: RelayPasswordResetRepository): PasswordResetRepository
 
     @Binds abstract fun bindUserRepository(impl: FirestoreUserRepository): UserRepository
 

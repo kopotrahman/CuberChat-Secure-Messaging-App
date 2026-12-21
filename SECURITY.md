@@ -148,6 +148,23 @@ the decoy goes nowhere: it rings unanswered without touching the network. A
 call stays connected if the app locks; it is shown again only in the vault it
 belongs to. `FLAG_SECURE` also covers call video.
 
+## 6c. Password reset
+
+A forgotten **account password** is reset with a 6-digit code sent by email
+through the relay (Brevo delivers it, so Brevo sees the address and the code).
+
+- The code lasts 10 minutes, works once and allows 5 guesses. At most 5 codes
+  per account per 24 hours, so an attacker gets 25 guesses a day out of a million.
+- Only a keyed hash of the code is stored, in a collection no client can access.
+- Asking for a code gives the same answer whether or not the account exists.
+- A reset signs the account out of its other sessions.
+
+**It does not recover chats or the PIN.** Whoever controls the mailbox can take
+over the account, but not read stored messages: those need the phone and its
+PIN. Signing in on another phone creates a new key, and contacts see "safety
+number changed". Someone who knows an email can use up that account's 5 daily
+codes; this blocks resets for a day, not normal sign-in.
+
 ## 7. Known limits
 
 These are deliberate trade-offs of the current design. Please read them before

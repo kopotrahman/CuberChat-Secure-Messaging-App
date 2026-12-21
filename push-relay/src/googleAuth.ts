@@ -2,12 +2,13 @@ import { importPKCS8, SignJWT } from "jose";
 import type { Env } from "./env";
 
 /**
- * OAuth access token for the service account, used for the Firestore REST API
- * and the FCM HTTP v1 API. The key never leaves the Worker's secrets.
+ * OAuth access token for the service account, used for the Firestore REST API,
+ * the FCM HTTP v1 API and Firebase Auth (password reset). The key never leaves the Worker's secrets.
  */
 const SCOPES = [
   "https://www.googleapis.com/auth/datastore",
   "https://www.googleapis.com/auth/firebase.messaging",
+  "https://www.googleapis.com/auth/identitytoolkit",
 ].join(" ");
 
 interface ServiceAccount {

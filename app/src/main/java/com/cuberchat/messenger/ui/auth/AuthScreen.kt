@@ -1,5 +1,6 @@
 package com.cuberchat.messenger.ui.auth
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +22,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,8 +37,23 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cuberchat.messenger.R
 
 @Composable
-fun AuthScreen(viewModel: AuthViewModel = hiltViewModel()) {
+fun AuthScreen(
+    viewModel: AuthViewModel = hiltViewModel(),
+    resetViewModel: PasswordResetViewModel = hiltViewModel(),
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val reset by resetViewModel.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(reset.step) {
+        if (reset.step == ResetStep.Done) {
+            viewModel.onPasswordReset(reset.email)
+            resetViewModel.close()
+        }
+    }
+    if (reset.step == ResetStep.EnterEmail || reset.step == ResetStep.EnterCode) {
+        ForgotPasswordScreen(reset, resetViewModel)
+        return
+    }
     AuthContent(
         state = state,
         onEmailChange = viewModel::onEmailChange,
@@ -44,6 +61,7 @@ fun AuthScreen(viewModel: AuthViewModel = hiltViewModel()) {
         onDisplayNameChange = viewModel::onDisplayNameChange,
         onSubmit = viewModel::submit,
         onToggleMode = viewModel::toggleMode,
+        onForgotPassword = { resetViewModel.open(state.email) },
     )
 }
 
@@ -55,6 +73,7 @@ private fun AuthContent(
     onDisplayNameChange: (String) -> Unit,
     onSubmit: () -> Unit,
     onToggleMode: () -> Unit,
+    onForgotPassword: () -> Unit,
 ) {
     val isSignUp = state.mode == AuthMode.SignUp
     Surface(modifier = Modifier.fillMaxSize()) {
@@ -102,21 +121,28 @@ private fun AuthContent(
                 keyboardActions = KeyboardActions(onDone = { onSubmit() }),
             )
 
+            if (!isSignUp) {
+                TextButton(
+                    onClick = onForgotPassword,
+                    enabled = !state.isSubmitting,
+                    modifier = Modifier.align(Alignment.End),
+                ) {
+                    Text(stringResource(R.string.auth_forgot_password))
+                }
+            }
+
+            state.notice?.let {
+                Text(text = stringResource(it), color = MaterialTheme.colorScheme.primary)
+            }
             state.formError?.let {
                 Text(text = stringResource(it), color = MaterialTheme.colorScheme.error)
             }
 
-            Button(
+            SubmitButton(
+                text = if (isSignUp) R.string.auth_submit_sign_up else R.string.auth_submit_sign_in,
+                isSubmitting = state.isSubmitting,
                 onClick = onSubmit,
-                enabled = !state.isSubmitting,
-                modifier = Modifier.fillMaxWidth().height(52.dp),
-            ) {
-                if (state.isSubmitting) {
-                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                } else {
-                    Text(stringResource(if (isSignUp) R.string.auth_submit_sign_up else R.string.auth_submit_sign_in))
-                }
-            }
+            )
             TextButton(
                 onClick = onToggleMode,
                 enabled = !state.isSubmitting,
@@ -128,8 +154,24 @@ private fun AuthContent(
     }
 }
 
+/** Full-width primary button that shows a spinner while the request runs. */
 @Composable
-private fun AuthField(
+internal fun SubmitButton(@StringRes text: Int, isSubmitting: Boolean, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        enabled = !isSubmitting,
+        modifier = Modifier.fillMaxWidth().height(52.dp),
+    ) {
+        if (isSubmitting) {
+            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+        } else {
+            Text(stringResource(text))
+        }
+    }
+}
+
+@Composable
+internal fun AuthField(
     value: String,
     onValueChange: (String) -> Unit,
     label: Int,

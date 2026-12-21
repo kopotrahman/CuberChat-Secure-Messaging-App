@@ -34,8 +34,8 @@ notifications. See [SECURITY.md](SECURITY.md) for the security design and its li
    ```
    app/google-services.json
    ```
-   (The file is git-ignored. The project builds without it, but the app cannot
-   start without it.)
+   (The file is git-ignored. Without it, debug builds open but sign-in, messaging
+   and push do not work, and release builds stop at launch.)
 5. **Cloud Messaging:** nothing to configure; FCM is enabled by default.
 
 ### Deploy rules and indexes
@@ -84,6 +84,16 @@ their jobs on Cloudflare's free plan (100,000 requests a day):
    npx wrangler secret put TURN_KEY_ID
    npx wrangler secret put TURN_KEY_API_TOKEN
    ```
+5. **Password reset emails.** Firebase can only email a reset *link*, so the
+   relay sends the 6-digit code through [Brevo](https://www.brevo.com) (free
+   tier). Create an account, verify a sender address (*Senders & domains*),
+   create an API key (*SMTP & API*), then:
+   ```bash
+   npx wrangler secret put BREVO_API_KEY
+   npx wrangler secret put RESET_EMAIL_FROM
+   ```
+   With your own domain, authenticate it in Brevo so codes don't land in spam.
+   Without this step "Forgot password?" says it isn't available yet.
 
 **Without the relay** the app still works: messages arrive whenever the
 recipient opens the app, and a background check every 15 minutes shows the
@@ -93,8 +103,8 @@ open and unlocked.
 ### Build and run
 ```bash
 ./gradlew assembleDebug           # debug APK: app/build/outputs/apk/debug/
-./gradlew testDebugUnitTest       # 74 JVM tests (crypto, vault, backoff, expiry, calls, inbox)
-(cd push-relay && npm test)       # relay authorization tests
+./gradlew testDebugUnitTest       # 80 JVM tests (crypto, vault, backoff, expiry, calls, inbox, password reset)
+(cd push-relay && npm test)       # relay authorization and password reset tests
 ./gradlew connectedDebugAndroidTest   # on a device: proves vault files are unreadable without the key
 ./gradlew assembleRelease         # R8-minified release build (configure signing first)
 ```
@@ -193,6 +203,7 @@ flowchart TB
 | – | No backups, R8 in release, no logs in release | ✅ |
 | 8 | Works on the free Spark plan: push relay (FCM HTTP v1), relay cron purge, 15-min inbox fallback | ✅ |
 | 9 | Audio and video calls: WebRTC peer to peer, HPKE-encrypted signaling, masked incoming-call notification, call history in chat, decoy-safe | ✅ |
+| 10 | Forgot password: 6-digit code by email (relay + Brevo) | ✅ |
 
 ## 4. Firestore access rules (summary)
 
@@ -222,6 +233,11 @@ Use two phones (or a phone and an emulator with Google Play), accounts **A** and
 3. *Privacy → Auto-lock → 30s.* Leave the app for 40 s, come back: locked.
 4. Enter 5 wrong PINs: "Too many attempts. Try again in 30 s". Force-stop and
    reopen: the countdown is still enforced.
+
+**Forgot password** (needs the relay and Brevo)
+1. Signed out, tap *Forgot password?*, enter the account's email, *Send code*.
+2. Enter the emailed code and a new password: "Password changed". Sign in with it.
+3. Reuse the code, or enter 5 wrong ones: it is rejected and you need a new one.
 
 **Encrypted chat, ticks and receipts**
 1. On both phones add each other under *Contacts → Add contact* (exact email).

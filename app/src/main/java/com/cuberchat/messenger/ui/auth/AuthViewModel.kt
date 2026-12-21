@@ -27,6 +27,8 @@ data class AuthUiState(
     @StringRes val passwordError: Int? = null,
     @StringRes val displayNameError: Int? = null,
     @StringRes val formError: Int? = null,
+    /** Neutral message above the button, e.g. after a password reset. */
+    @StringRes val notice: Int? = null,
     val isSubmitting: Boolean = false,
 )
 
@@ -54,6 +56,10 @@ class AuthViewModel @Inject constructor(
         AuthUiState(mode = if (it.mode == AuthMode.SignIn) AuthMode.SignUp else AuthMode.SignIn, email = it.email)
     }
 
+    fun onPasswordReset(email: String) {
+        _state.value = AuthUiState(email = email, notice = R.string.auth_password_changed)
+    }
+
     fun submit() {
         val current = _state.value
         if (current.isSubmitting) return
@@ -64,7 +70,7 @@ class AuthViewModel @Inject constructor(
             return
         }
 
-        _state.update { it.copy(isSubmitting = true, formError = null) }
+        _state.update { it.copy(isSubmitting = true, formError = null, notice = null) }
         viewModelScope.launch {
             try {
                 when (current.mode) {

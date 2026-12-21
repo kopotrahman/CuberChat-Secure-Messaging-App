@@ -1,21 +1,18 @@
 package com.cuberchat.messenger.data.push
 
-import com.cuberchat.messenger.BuildConfig
+import com.cuberchat.messenger.data.relay.RelayException
+import com.cuberchat.messenger.data.relay.RelayHttp
 import com.cuberchat.messenger.di.ApplicationScope
 import com.cuberchat.messenger.domain.call.IceServerConfig
 import com.google.firebase.auth.FirebaseAuth
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import timber.log.Timber
@@ -35,11 +32,10 @@ import timber.log.Timber
 @Singleton
 class PushRelayClient @Inject constructor(
     private val auth: FirebaseAuth,
+    private val http: RelayHttp,
     @param:ApplicationScope private val scope: CoroutineScope,
 ) {
-    private val baseUrl: String = BuildConfig.PUSH_RELAY_URL
-
-    val isConfigured: Boolean get() = baseUrl.isNotEmpty()
+    val isConfigured: Boolean get() = http.isConfigured
 
     /** Rings the recipient's phone about a message the caller just wrote. Returns immediately. */
     fun notifyMessage(conversationId: String, messageId: String) =
@@ -68,12 +64,9 @@ class PushRelayClient @Inject constructor(
                     return@launch
                 } catch (e: CancellationException) {
                     throw e
-                } catch (e: RelayRejected) {
-                    // 4xx: retrying the same request cannot succeed.
-                    log("Push", e)
-                    return@launch
                 } catch (e: Exception) {
                     log("Push", e)
+                    if (e is RelayException && e.isRejection) return@launch
                     delay(RETRY_DELAY_MS * (attempt + 1))
                 }
             }
@@ -82,32 +75,11 @@ class PushRelayClient @Inject constructor(
 
     private suspend fun post(path: String, body: String): String {
         val token = auth.currentUser?.getIdToken(false)?.await()?.token ?: throw IOException("Signed out")
-        return withContext(Dispatchers.IO) {
-            val connection = URL(baseUrl + path).openConnection() as HttpURLConnection
-            try {
-                connection.requestMethod = "POST"
-                connection.connectTimeout = TIMEOUT_MS
-                connection.readTimeout = TIMEOUT_MS
-                connection.doOutput = true
-                connection.setRequestProperty("Content-Type", "application/json")
-                connection.setRequestProperty("Authorization", "Bearer $token")
-                connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-                val status = connection.responseCode
-                when {
-                    status in 200..299 -> connection.inputStream.use { String(it.readBytes(), Charsets.UTF_8) }
-                    status in 400..499 -> throw RelayRejected(status)
-                    else -> throw IOException("Relay HTTP $status")
-                }
-            } finally {
-                connection.disconnect()
-            }
-        }
+        return http.post(path, body, token)
     }
 
     // Only the failure type and status: never tokens, IDs or bodies.
     private fun log(what: String, error: Throwable) = Timber.w("%s relay call failed: %s", what, error.javaClass.simpleName)
-
-    private class RelayRejected(status: Int) : IOException("Relay HTTP $status")
 
     @Serializable private data class MessageBody(val conversationId: String, val messageId: String)
 
@@ -125,6 +97,5 @@ class PushRelayClient @Inject constructor(
         val json = Json { ignoreUnknownKeys = true }
         const val ATTEMPTS = 3
         const val RETRY_DELAY_MS = 2_000L
-        const val TIMEOUT_MS = 10_000
     }
 }

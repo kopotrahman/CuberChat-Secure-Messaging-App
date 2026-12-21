@@ -17,6 +17,20 @@
     <string name="auth_switch_to_sign_up">No account? Create one</string>
     <string name="auth_switch_to_sign_in">Already have an account? Sign in</string>
 
+    <!-- Password reset -->
+    <string name="auth_forgot_password">Forgot password?</string>
+    <string name="auth_password_changed">Password changed. Sign in with your new password.</string>
+    <string name="reset_title">Reset password</string>
+    <string name="reset_email_body">Enter your account email. We\'ll send you a 6-digit code.</string>
+    <string name="reset_code_sent">If %1$s has an account, we\'ve sent it a 6-digit code. It expires in 10 minutes. Check your spam folder too.</string>
+    <string name="reset_code">6-digit code</string>
+    <string name="reset_new_password">New password</string>
+    <string name="reset_send_code">Send code</string>
+    <string name="reset_submit">Change password</string>
+    <string name="reset_resend">Send a new code</string>
+    <string name="reset_resend_in">Send a new code in %1$d s</string>
+    <string name="reset_back_to_sign_in">Back to sign in</string>
+
     <!-- Validation and errors -->
     <string name="error_email_invalid">Enter a valid email address</string>
     <string name="error_password_short">Password must be at least 8 characters</string>
@@ -24,6 +38,10 @@
     <string name="error_invalid_credentials">Incorrect email or password</string>
     <string name="error_email_in_use">An account with this email already exists</string>
     <string name="error_weak_password">Choose a stronger password</string>
+    <string name="error_code_incomplete">Enter the 6-digit code</string>
+    <string name="error_reset_code_invalid">That code is wrong or has expired. Check it, or request a new one</string>
+    <string name="error_too_many_requests">Too many attempts. Wait a minute and try again</string>
+    <string name="error_service_unavailable">This isn\'t available yet. Try again later</string>
     <string name="error_network">No connection. Check your network and try again</string>
     <string name="error_user_not_found">No CuberChat user has that email</string>
     <string name="error_cannot_add_self">You can\'t add yourself as a contact</string>

@@ -8,6 +8,11 @@ sealed class DomainError(cause: Throwable? = null) : Exception(cause) {
     class InvalidCredentials(cause: Throwable? = null) : DomainError(cause)
     class EmailAlreadyInUse(cause: Throwable? = null) : DomainError(cause)
     class WeakPassword(cause: Throwable? = null) : DomainError(cause)
+    /** The emailed password reset code is wrong, expired or already used. */
+    class InvalidResetCode(cause: Throwable? = null) : DomainError(cause)
+    class TooManyRequests(cause: Throwable? = null) : DomainError(cause)
+    /** A server feature that has not been set up (e.g. no relay URL in this build). */
+    class ServiceUnavailable(cause: Throwable? = null) : DomainError(cause)
     class Network(cause: Throwable? = null) : DomainError(cause)
     class PermissionDenied(cause: Throwable? = null) : DomainError(cause)
     class UserNotFound : DomainError()

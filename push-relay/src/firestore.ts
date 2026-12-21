@@ -15,6 +15,7 @@ interface RestValue {
 
 interface RestDocument {
   name: string;
+  updateTime?: string;
   fields?: Record<string, RestValue>;
 }
 
@@ -51,17 +52,58 @@ export async function getDocument(env: Env, path: string): Promise<Fields | null
   return decodeFields((await response.json()) as RestDocument);
 }
 
+/** Like [getDocument], with the version needed by [writeIfUnchanged]. */
+export async function getVersioned(env: Env, path: string): Promise<{ fields: Fields; updateTime: string } | null> {
+  const response = await fetch(`${base(env)}/${path}`, await authorized(env));
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`firestore_get_${response.status}`);
+  const doc = (await response.json()) as RestDocument;
+  return { fields: decodeFields(doc), updateTime: doc.updateTime ?? "" };
+}
+
+/**
+ * Replaces a document only if it is still at [updateTime] (null = must not
+ * exist yet). [expireAt] is stored as a timestamp for the purge job.
+ *
+ * @returns false if someone else changed the document first.
+ */
+export async function writeIfUnchanged(
+  env: Env,
+  path: string,
+  updateTime: string | null,
+  strings: Fields,
+  expireAt: Date,
+): Promise<boolean> {
+  const fields: Record<string, RestValue> = { expireAt: { timestampValue: expireAt.toISOString() } };
+  for (const [key, value] of Object.entries(strings)) fields[key] = { stringValue: value };
+  const name = `projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/${path}`;
+  const response = await fetch(
+    `${base(env)}:commit`,
+    await authorized(env, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        writes: [{ update: { name, fields }, currentDocument: updateTime === null ? { exists: false } : { updateTime } }],
+      }),
+    }),
+  );
+  if (response.ok) return true;
+  const { error } = (await response.json().catch(() => ({}))) as { error?: { status?: string } };
+  if (["FAILED_PRECONDITION", "ALREADY_EXISTS", "ABORTED", "NOT_FOUND"].includes(error?.status ?? "")) return false;
+  throw new Error(`firestore_commit_${response.status}`);
+}
+
 export async function deleteDocument(env: Env, path: string): Promise<void> {
   const response = await fetch(`${base(env)}/${path}`, await authorized(env, { method: "DELETE" }));
   if (!response.ok && response.status !== 404) throw new Error(`firestore_delete_${response.status}`);
 }
 
 /**
- * Full resource names of documents in [collectionId] (any parent) whose
- * `expireAt` is before [before]. Needs the collection-group single-field index
- * on `expireAt` declared in firestore.indexes.json.
+ * Full resource names of documents in [collectionId] whose `expireAt` is
+ * before [before]. With [anyParent] it needs the collection-group index on
+ * `expireAt` declared in firestore.indexes.json; top-level collections do not.
  */
-export async function findExpired(env: Env, collectionId: string, before: Date, limit: number): Promise<string[]> {
+export async function findExpired(env: Env, collectionId: string, before: Date, limit: number, anyParent = true): Promise<string[]> {
   const response = await fetch(
     `${base(env)}:runQuery`,
     await authorized(env, {
@@ -69,7 +111,7 @@ export async function findExpired(env: Env, collectionId: string, before: Date, 
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         structuredQuery: {
-          from: [{ collectionId, allDescendants: true }],
+          from: [{ collectionId, allDescendants: anyParent }],
           where: {
             fieldFilter: {
               field: { fieldPath: "expireAt" },

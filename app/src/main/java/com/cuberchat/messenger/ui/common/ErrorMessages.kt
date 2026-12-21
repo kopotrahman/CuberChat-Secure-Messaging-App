@@ -10,6 +10,9 @@ fun Throwable.toMessageRes(): Int = when (this) {
     is DomainError.InvalidCredentials -> R.string.error_invalid_credentials
     is DomainError.EmailAlreadyInUse -> R.string.error_email_in_use
     is DomainError.WeakPassword -> R.string.error_weak_password
+    is DomainError.InvalidResetCode -> R.string.error_reset_code_invalid
+    is DomainError.TooManyRequests -> R.string.error_too_many_requests
+    is DomainError.ServiceUnavailable -> R.string.error_service_unavailable
     is DomainError.Network -> R.string.error_network
     is DomainError.PermissionDenied -> R.string.error_permission
     is DomainError.UserNotFound -> R.string.error_user_not_found

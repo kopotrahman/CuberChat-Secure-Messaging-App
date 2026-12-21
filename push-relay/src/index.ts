@@ -5,9 +5,11 @@
  *   POST /v1/notify/message  { conversationId, messageId }  -> data-only "new_message" push
  *   POST /v1/notify/call     { callId }                     -> data-only "incoming_call" push
  *   POST /v1/ice-servers                                    -> STUN (+ TURN if configured)
+ *   POST /v1/password-reset/request  { email }                    -> emails a 6-digit code
+ *   POST /v1/password-reset/confirm  { email, code, newPassword } -> sets the new password
  *   cron                                                    -> delete expired documents (TTL replacement)
  *
- * Every request carries the caller's Firebase ID token. The relay only ever
+ * Every request except password reset carries the caller's Firebase ID token. The relay only ever
  * sees routing metadata (UIDs, document IDs); message and call content is
  * end-to-end encrypted and never read here. Nothing is logged except error codes.
  */
@@ -17,6 +19,7 @@ import { pushTo } from "./fcm";
 import { verifyCaller } from "./firebaseIdToken";
 import { getDocument, isSafeId } from "./firestore";
 import { iceServers } from "./ice";
+import { assertResetConfigured, confirmReset, issueCode, normalizeEmail } from "./passwordReset";
 import { purgeExpired } from "./purge";
 
 const MAX_BODY_BYTES = 1024;
@@ -41,9 +44,36 @@ async function readBody(request: Request): Promise<Record<string, unknown>> {
   }
 }
 
-async function handle(request: Request, env: Env): Promise<Response> {
+const logFailure = (label: string) => (error: unknown) =>
+  console.warn(label, error instanceof Error ? error.message : "unknown");
+
+/** The caller is signed out here, so these routes are limited per IP and per account instead. */
+async function handlePasswordReset(path: string, request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  assertResetConfigured(env);
+  const ip = request.headers.get("cf-connecting-ip") ?? "unknown";
+  if (env.RESET_LIMITER && !(await env.RESET_LIMITER.limit({ key: ip })).success) {
+    throw new HttpError(429, "rate_limited");
+  }
+  const body = await readBody(request);
+  const email = normalizeEmail(body["email"]);
+
+  switch (path) {
+    case "/v1/password-reset/request":
+      // Same answer, at the same speed, whether or not the account exists.
+      ctx.waitUntil(issueCode(env, email).catch(logFailure("reset_error")));
+      return json(202, {});
+    case "/v1/password-reset/confirm":
+      await confirmReset(env, email, body["code"], body["newPassword"]);
+      return json(200, {});
+    default:
+      throw new HttpError(404, "not_found");
+  }
+}
+
+async function handle(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   if (request.method !== "POST") throw new HttpError(405, "method");
   const path = new URL(request.url).pathname;
+  if (path.startsWith("/v1/password-reset/")) return handlePasswordReset(path, request, env, ctx);
   const callerId = await verifyCaller(request, env);
   const body = await readBody(request);
 
@@ -70,9 +100,9 @@ async function handle(request: Request, env: Env): Promise<Response> {
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     try {
-      return await handle(request, env);
+      return await handle(request, env, ctx);
     } catch (error) {
       if (error instanceof HttpError) return json(error.status, { error: error.code });
       console.warn("relay_error", error instanceof Error ? error.message : "unknown");
@@ -81,10 +111,6 @@ export default {
   },
 
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    ctx.waitUntil(
-      purgeExpired(env).catch((error: unknown) =>
-        console.warn("purge_error", error instanceof Error ? error.message : "unknown"),
-      ),
-    );
+    ctx.waitUntil(purgeExpired(env).catch(logFailure("purge_error")));
   },
 } satisfies ExportedHandler<Env>;

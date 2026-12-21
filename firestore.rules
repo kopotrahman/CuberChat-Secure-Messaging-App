@@ -5,6 +5,7 @@ rules_version = '2';
 // Data layout (see app/.../data/firebase/FirestoreSchema.kt):
 //   users/{uid}                              public profile + identity PUBLIC key
 //   users/{uid}/private/device               FCM token (owner only)
+//   passwordResets/{hash}                    reset-code state: relay only, no rule = no client access
 //   users/{uid}/contacts/{contactUid}        owner-only contact list
 //   conversations/{lowUid_highUid}           1:1 conversation, ID = sorted UIDs joined by "_"
 //   conversations/{id}/messages/{messageId}  HPKE ciphertext + routing metadata, immutable
