@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -96,11 +97,20 @@ private fun ContactRow(contact: Contact, onClick: () -> Unit) {
         border = BorderStroke(1.dp, CipherColors.GhostStroke),
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Avatar(contact.displayName, contact.verified)
+            Avatar(contact.displayName, contact.verified, photo = contact.photo)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(contact.displayName, style = MaterialTheme.typography.titleMedium, color = CipherColors.TextPrimary)
                 Text(contact.email, style = MonoType.medium, color = CipherColors.TextMuted)
+                if (contact.about.isNotEmpty()) {
+                    Text(
+                        contact.about,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = CipherColors.TextMuted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             when {
                 contact.verified -> StatusPill(stringResource(R.string.contact_verified), R.drawable.ic_verified)

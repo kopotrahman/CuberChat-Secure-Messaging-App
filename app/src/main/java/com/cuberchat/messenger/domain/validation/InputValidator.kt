@@ -4,6 +4,7 @@ package com.cuberchat.messenger.domain.validation
 object InputValidator {
     const val MIN_PASSWORD_LENGTH = 8
     const val MAX_DISPLAY_NAME_LENGTH = 50
+    const val MAX_ABOUT_LENGTH = 139
     const val MAX_MESSAGE_LENGTH = 4000
 
     // Deliberately simple: Firebase Auth does the authoritative check.

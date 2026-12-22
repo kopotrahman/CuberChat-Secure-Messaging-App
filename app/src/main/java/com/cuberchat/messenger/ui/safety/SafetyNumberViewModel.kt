@@ -43,7 +43,7 @@ class SafetyNumberViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     init {
-        viewModelScope.launch { runCatching { contacts.refreshKey(peerId) } }
+        viewModelScope.launch { runCatching { contacts.refresh(peerId) } }
     }
 
     fun setVerified(verified: Boolean) {

@@ -43,6 +43,7 @@
     <string name="error_too_many_requests">Too many attempts. Wait a minute and try again</string>
     <string name="error_service_unavailable">This isn\'t available yet. Try again later</string>
     <string name="error_network">No connection. Check your network and try again</string>
+    <string name="error_invalid_image">Couldn\'t read that picture. Try another one</string>
     <string name="error_user_not_found">No CuberChat user has that email</string>
     <string name="error_cannot_add_self">You can\'t add yourself as a contact</string>
     <string name="error_permission">You don\'t have permission to do that</string>
@@ -137,6 +138,19 @@
     <string name="safety_clear_verified">Clear verification</string>
 
     <!-- Privacy -->
+    <string name="profile_title">Profile</string>
+    <string name="profile_edit">Edit profile</string>
+    <string name="profile_name">Name</string>
+    <string name="profile_about">About</string>
+    <string name="profile_about_empty">Add a few words about yourself</string>
+    <string name="profile_edit_name">Your name</string>
+    <string name="profile_edit_about">About you</string>
+    <string name="profile_change_photo">Change photo</string>
+    <string name="profile_remove_photo">Remove photo</string>
+    <string name="profile_save">Save</string>
+    <string name="profile_saving">Saving…</string>
+    <string name="profile_visibility">Your photo, name and about are not end-to-end encrypted. People who add you or chat with you can see them.</string>
+
     <string name="privacy_title">Privacy</string>
     <string name="privacy_access_control">Access control</string>
     <string name="privacy_biometric">Biometric unlock</string>
@@ -153,6 +167,8 @@
     <string name="privacy_screenshots_body">Blocks screenshots, screen recording and the app-switcher preview</string>
     <string name="privacy_notifications">Masked notifications</string>
     <string name="privacy_notifications_body">Notifications only ever say \"New message\": no sender, no text</string>
+    <string name="privacy_autostart">Turn on Autostart</string>
+    <string name="privacy_autostart_body">Xiaomi phones block messages and calls while the app is closed unless Autostart is on for CuberChat</string>
     <string name="privacy_always_on">ALWAYS ON</string>
     <string name="privacy_session">Session</string>
     <string name="privacy_lock_now">Lock now</string>

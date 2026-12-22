@@ -14,12 +14,14 @@ import com.cuberchat.messenger.data.transport.FirestoreMessageTransport
 import com.cuberchat.messenger.data.transport.HpkePayloadCodec
 import com.cuberchat.messenger.data.transport.PayloadCodec
 import com.cuberchat.messenger.data.user.FirestoreUserRepository
+import com.cuberchat.messenger.data.user.VaultProfileRepository
 import com.cuberchat.messenger.domain.Clock
 import com.cuberchat.messenger.domain.SystemClock
 import com.cuberchat.messenger.domain.repository.AuthRepository
 import com.cuberchat.messenger.domain.repository.PasswordResetRepository
 import com.cuberchat.messenger.domain.repository.ChatRepository
 import com.cuberchat.messenger.domain.repository.ContactsRepository
+import com.cuberchat.messenger.domain.repository.ProfileRepository
 import com.cuberchat.messenger.domain.repository.UserRepository
 import com.cuberchat.messenger.domain.transport.MessageTransport
 import com.cuberchat.messenger.vault.DefaultVaultInitializer
@@ -40,6 +42,8 @@ abstract class DataModule {
     @Binds abstract fun bindPasswordReset(impl: RelayPasswordResetRepository): PasswordResetRepository
 
     @Binds abstract fun bindUserRepository(impl: FirestoreUserRepository): UserRepository
+
+    @Binds abstract fun bindProfileRepository(impl: VaultProfileRepository): ProfileRepository
 
     @Binds abstract fun bindContactsRepository(impl: LocalContactsRepository): ContactsRepository
 

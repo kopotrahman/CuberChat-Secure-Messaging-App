@@ -204,6 +204,7 @@ flowchart TB
 | 8 | Works on the free Spark plan: push relay (FCM HTTP v1), relay cron purge, 15-min inbox fallback | ✅ |
 | 9 | Audio and video calls: WebRTC peer to peer, HPKE-encrypted signaling, masked incoming-call notification, call history in chat, decoy-safe | ✅ |
 | 10 | Forgot password: 6-digit code by email (relay + Brevo) | ✅ |
+| 11 | Editable profile: photo, name, about; shown to contacts | ✅ |
 
 ## 4. Firestore access rules (summary)
 

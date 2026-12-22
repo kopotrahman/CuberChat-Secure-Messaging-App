@@ -34,6 +34,9 @@ internal object FirestoreSchema {
         const val DISPLAY_NAME = "displayName"
         const val CREATED_AT = "createdAt"
         const val PUBLIC_KEY = "publicKey"
+        const val ABOUT = "about"
+        /** Small base64 JPEG. */
+        const val PHOTO = "photo"
     }
 
     object DeviceFields {

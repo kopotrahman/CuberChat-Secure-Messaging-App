@@ -22,6 +22,9 @@ interface ContactsRepository {
 
     suspend fun setVerified(uid: String, verified: Boolean)
 
-    /** Re-fetches the contact's published key; a change clears verification. No-op in the decoy vault. */
-    suspend fun refreshKey(uid: String)
+    /**
+     * Re-fetches the contact's profile and published key; a key change clears
+     * verification. No-op in the decoy vault.
+     */
+    suspend fun refresh(uid: String)
 }

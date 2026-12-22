@@ -1,5 +1,6 @@
 package com.cuberchat.messenger.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -15,6 +16,9 @@ data class ContactEntity(
     val publicKey: String?,
     /** Set when the user confirmed the safety number. Cleared whenever the key changes. */
     val verified: Boolean,
+    @ColumnInfo(defaultValue = "") val about: String = "",
+    /** Small base64 JPEG chosen by the contact. */
+    val photo: String? = null,
 )
 
 @Entity(tableName = "conversations")
@@ -57,6 +61,7 @@ data class ConversationSummaryRow(
     val timerSeconds: Long,
     val peerName: String?,
     val peerVerified: Boolean?,
+    val peerPhoto: String?,
     val lastActivityAt: Long?,
     val unreadCount: Int,
 )

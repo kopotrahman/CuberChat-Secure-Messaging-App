@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.cuberchat.messenger.data.account.AccountEraser
 import com.cuberchat.messenger.data.settings.VaultSettingsRepository
+import com.cuberchat.messenger.domain.model.UserProfile
+import com.cuberchat.messenger.domain.repository.ProfileRepository
 import com.cuberchat.messenger.vault.BiometricEnrollment
 import com.cuberchat.messenger.vault.VaultManager
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -26,7 +28,11 @@ class PrivacyViewModel @Inject constructor(
     private val settings: VaultSettingsRepository,
     private val biometric: BiometricEnrollment,
     private val eraser: AccountEraser,
+    profiles: ProfileRepository,
 ) : ViewModel() {
+
+    val profile: StateFlow<UserProfile?> = profiles.observe()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val biometricAvailable: Boolean = biometric.isAvailable()
 

@@ -8,6 +8,7 @@ import com.cuberchat.messenger.data.local.ConversationEntity
 import com.cuberchat.messenger.data.local.LocalWriter
 import com.cuberchat.messenger.data.local.MessageEntity
 import com.cuberchat.messenger.data.push.PushTokenRegistrar
+import com.cuberchat.messenger.data.user.VaultProfileRepository
 import com.cuberchat.messenger.di.ApplicationScope
 import com.cuberchat.messenger.domain.Clock
 import com.cuberchat.messenger.domain.model.DisappearingTimer
@@ -52,6 +53,7 @@ class SyncEngine @Inject constructor(
     private val contactsRemote: FirestoreContactsRemote,
     private val crypto: CryptoService,
     private val pushTokens: PushTokenRegistrar,
+    private val ownProfile: VaultProfileRepository,
     private val writer: LocalWriter,
     private val clock: Clock,
     @param:ApplicationScope private val scope: CoroutineScope,
@@ -72,7 +74,13 @@ class SyncEngine @Inject constructor(
         launch { runCatching { pushTokens.registerCurrentToken(uid) }.onFailure { log("Token register", it) } }
         launch { transport.incoming(uid).resilient().collect { batch -> batch.forEach { receive(db, uid, it) } } }
         launch { transport.receipts(uid).resilient().collect { batch -> batch.forEach { applyReceipt(db, it) } } }
-        launch { contactsRemote.observe(uid).resilient().collect { list -> list.forEach { mergeContact(db, it.uid, it.email, it.displayName) } } }
+        launch { runCatching { ownProfile.pull(db, uid) }.onFailure { log("Own profile", it) } }
+        launch {
+            db.contactDao().allUids().forEach { refreshProfile(db, it) }
+            contactsRemote.observe(uid).resilient().collect { list ->
+                list.forEach { addContact(db, it.uid, it.email, it.displayName) }
+            }
+        }
     }
 
     private suspend fun publishIdentityKey(uid: String) {
@@ -137,13 +145,19 @@ class SyncEngine @Inject constructor(
     /** Unknown senders become contacts so their conversation can be shown. */
     private suspend fun ensureSender(db: AppDatabase, senderId: String) {
         if (db.contactDao().get(senderId) != null) return
-        val profile = runCatching { users.getProfile(senderId) }.getOrNull()
-        mergeContact(db, senderId, profile?.email.orEmpty(), profile?.displayName ?: "Unknown")
+        addContact(db, senderId, email = "", displayName = "Unknown")
     }
 
-    private suspend fun mergeContact(db: AppDatabase, uid: String, email: String, displayName: String) {
-        db.contactDao().insertIfAbsent(ContactEntity(uid, email, displayName, publicKey = null, verified = false))
-        if (email.isNotEmpty()) db.contactDao().updateProfile(uid, email, displayName)
+    /** The given name may be outdated (contact lists keep a copy), so a new contact's profile is fetched. */
+    private suspend fun addContact(db: AppDatabase, uid: String, email: String, displayName: String) {
+        val row = db.contactDao().insertIfAbsent(ContactEntity(uid, email, displayName, publicKey = null, verified = false))
+        if (row != -1L) refreshProfile(db, uid)
+    }
+
+    private suspend fun refreshProfile(db: AppDatabase, uid: String) {
+        runCatching {
+            users.getProfile(uid)?.let { db.contactDao().updateProfile(uid, it.email, it.displayName, it.about, it.photo) }
+        }.onFailure { log("Contact profile", it) }
     }
 
     private fun <T> Flow<T>.resilient(): Flow<T> = retryWhen { cause, attempt ->

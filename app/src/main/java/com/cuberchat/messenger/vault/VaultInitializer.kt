@@ -23,6 +23,9 @@ class DefaultVaultInitializer @Inject constructor(
 /** Keys of the per-vault settings table. */
 object SettingKeys {
     const val AUTO_LOCK_SECONDS = "auto_lock_seconds"
+    const val PROFILE_NAME = "profile_name"
+    const val PROFILE_ABOUT = "profile_about"
+    const val PROFILE_PHOTO = "profile_photo"
     const val DEFAULT_AUTO_LOCK_SECONDS = 30L
     val AUTO_LOCK_OPTIONS = listOf(0L, 30L, 60L, 5 * 60L, 15 * 60L)
 }

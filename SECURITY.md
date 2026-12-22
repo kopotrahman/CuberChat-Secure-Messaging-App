@@ -165,6 +165,15 @@ PIN. Signing in on another phone creates a new key, and contacts see "safety
 number changed". Someone who knows an email can use up that account's 5 daily
 codes; this blocks resets for a day, not normal sign-in.
 
+## 6d. Profiles
+
+The profile photo, name and about text are **not** end-to-end encrypted: like
+the email address, any signed-in user who knows the account's UID (contacts and
+people who look up the exact email) can read them. Photos are shrunk and
+re-encoded on the phone, which strips the original's metadata such as location.
+Each vault keeps its own copy: a profile edited in the decoy looks saved but
+never reaches the server.
+
 ## 7. Known limits
 
 These are deliberate trade-offs of the current design. Please read them before

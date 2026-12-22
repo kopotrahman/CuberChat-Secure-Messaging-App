@@ -37,7 +37,7 @@ service cloud.firestore {
 
     function validProfile(uid) {
       let data = request.resource.data;
-      return data.keys().hasOnly(['uid', 'email', 'displayName', 'createdAt', 'publicKey'])
+      return data.keys().hasOnly(['uid', 'email', 'displayName', 'createdAt', 'publicKey', 'about', 'photo'])
         && data.keys().hasAll(['uid', 'email', 'displayName', 'createdAt'])
         && data.uid == uid
         // The searchable email must be the account's own, lower-cased, so
@@ -45,7 +45,10 @@ service cloud.firestore {
         && request.auth.token.email != null
         && data.email == request.auth.token.email.lower()
         && isNonEmptyString(data.displayName, 50)
-        && (!('publicKey' in data) || isNonEmptyString(data.publicKey, 4096));
+        && (!('publicKey' in data) || isNonEmptyString(data.publicKey, 4096))
+        && (!('about' in data) || (data.about is string && data.about.size() <= 139))
+        // Small base64 JPEG.
+        && (!('photo' in data) || isNonEmptyString(data.photo, 60000));
     }
 
     // Exact-email lookup: emailIndex/{sha256(lower-cased email)} -> { uid }.
@@ -71,10 +74,10 @@ service cloud.firestore {
         && validProfile(uid)
         && request.resource.data.createdAt == request.time;
 
-      // Only the display name and the identity public key may change.
+      // Only the display name, about text, photo and identity public key may change.
       allow update: if isSelf(uid)
         && validProfile(uid)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'publicKey']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'about', 'photo', 'publicKey']);
 
       allow delete: if false;
 

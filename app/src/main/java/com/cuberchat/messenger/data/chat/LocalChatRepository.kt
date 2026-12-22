@@ -60,6 +60,7 @@ class LocalChatRepository @Inject constructor(
                         peerId = it.peerId,
                         peerName = it.peerName ?: PublicKeyDirectory.UNKNOWN_NAME,
                         peerVerified = it.peerVerified ?: false,
+                        peerPhoto = it.peerPhoto,
                         lastActivityAt = it.lastActivityAt,
                         unreadCount = it.unreadCount,
                         timerSeconds = it.timerSeconds,

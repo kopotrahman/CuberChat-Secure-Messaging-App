@@ -77,7 +77,7 @@ fun SafetyNumberScreen(onBack: () -> Unit, viewModel: SafetyNumberViewModel = hi
         ) {
             CipherCard(Modifier.fillMaxWidth(), highlighted = contact?.verified == true) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Avatar(name, contact?.verified == true)
+                    Avatar(name, contact?.verified == true, photo = contact?.photo)
                     Column(Modifier.weight(1f)) {
                         Text(name, style = MaterialTheme.typography.titleMedium, color = CipherColors.TextPrimary)
                         Text(contact?.email.orEmpty(), style = MonoType.medium, color = CipherColors.TextMuted)

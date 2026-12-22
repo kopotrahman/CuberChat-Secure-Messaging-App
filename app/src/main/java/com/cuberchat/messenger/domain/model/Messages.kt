@@ -33,6 +33,8 @@ data class Contact(
     val displayName: String,
     val hasKey: Boolean,
     val verified: Boolean,
+    val about: String,
+    val photo: String?,
 )
 
 data class ConversationSummary(
@@ -40,6 +42,7 @@ data class ConversationSummary(
     val peerId: String,
     val peerName: String,
     val peerVerified: Boolean,
+    val peerPhoto: String?,
     val lastActivityAt: Long?,
     val unreadCount: Int,
     val timerSeconds: Long,

@@ -29,6 +29,8 @@ class FirebaseAuthRepository @Inject constructor(
 
     override fun currentUserIdOrNull(): String? = auth.currentUser?.uid
 
+    override fun currentEmailOrNull(): String? = auth.currentUser?.email
+
     override suspend fun signIn(email: String, password: String) {
         val normalizedEmail = InputValidator.normalizeEmail(email)
         val user = firebaseCall {
