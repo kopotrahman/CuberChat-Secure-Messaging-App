@@ -18,9 +18,33 @@ sealed interface MessageContent {
         val expiresInSeconds: Long = 0,
     ) : MessageContent
 
+    /** [data] is a base64 JPEG. */
+    @Serializable
+    @SerialName("photo")
+    data class Photo(val data: String, val expiresInSeconds: Long = 0) : MessageContent
+
+    /** [data] is base64 AAC (ADTS) audio. */
+    @Serializable
+    @SerialName("voice")
+    data class Voice(val data: String, val durationMs: Long, val expiresInSeconds: Long = 0) : MessageContent
+
+    @Serializable
+    @SerialName("location")
+    data class Location(val latitude: Double, val longitude: Double, val expiresInSeconds: Long = 0) : MessageContent
+
     @Serializable
     @SerialName("timer")
     data class TimerChange(val seconds: Long) : MessageContent
+
+    /** Disappearing timer of this message in seconds; 0 = keep. */
+    val timerSeconds: Long
+        get() = when (this) {
+            is Text -> expiresInSeconds
+            is Photo -> expiresInSeconds
+            is Voice -> expiresInSeconds
+            is Location -> expiresInSeconds
+            is TimerChange -> 0
+        }
 
     companion object {
         private val json = Json { ignoreUnknownKeys = true; classDiscriminator = "t" }

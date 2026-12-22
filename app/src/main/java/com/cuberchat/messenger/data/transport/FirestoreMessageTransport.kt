@@ -161,7 +161,6 @@ class FirestoreMessageTransport @Inject constructor(
         const val DEFAULT_SERVER_LIFETIME_MS = 30L * 24 * 60 * 60 * 1000
 
         fun serverLifetimeMs(content: MessageContent): Long =
-            (content as? MessageContent.Text)?.expiresInSeconds?.takeIf { it > 0 }?.times(1000)
-                ?: DEFAULT_SERVER_LIFETIME_MS
+            content.timerSeconds.takeIf { it > 0 }?.times(1000) ?: DEFAULT_SERVER_LIFETIME_MS
     }
 }

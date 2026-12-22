@@ -15,7 +15,7 @@ interface ConversationDao {
                (SELECT MAX(m.sentAt) FROM messages m
                  WHERE m.conversationId = c.id AND (m.expiresAt IS NULL OR m.expiresAt > :now)) AS lastActivityAt,
                (SELECT COUNT(*) FROM messages m
-                 WHERE m.conversationId = c.id AND m.outgoing = 0 AND m.kind = 'TEXT' AND m.status = 'DELIVERED'
+                 WHERE m.conversationId = c.id AND m.outgoing = 0 AND m.kind != 'SYSTEM' AND m.status = 'DELIVERED'
                    AND (m.expiresAt IS NULL OR m.expiresAt > :now)) AS unreadCount
         FROM conversations c LEFT JOIN contacts p ON p.uid = c.peerId
         ORDER BY lastActivityAt IS NULL, lastActivityAt DESC

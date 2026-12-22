@@ -1,8 +1,8 @@
 # CuberChat: secure 1:1 messenger for Android
 
 End-to-end encrypted chat with an encrypted local vault, PIN and biometric app
-lock, a duress PIN that opens a decoy space, disappearing messages and masked
-notifications. See [SECURITY.md](SECURITY.md) for the security design and its limits.
+lock, a duress PIN that shows only the chats you choose, photos, voice notes and
+locations, calls, disappearing messages and masked notifications. See [SECURITY.md](SECURITY.md) for the security design and its limits.
 
 | | |
 |---|---|
@@ -103,7 +103,7 @@ open and unlocked.
 ### Build and run
 ```bash
 ./gradlew assembleDebug           # debug APK: app/build/outputs/apk/debug/
-./gradlew testDebugUnitTest       # 80 JVM tests (crypto, vault, backoff, expiry, calls, inbox, password reset)
+./gradlew testDebugUnitTest       # 105 JVM tests (crypto, vault, decoy, attachments, expiry, migration, calls, inbox)
 (cd push-relay && npm test)       # relay authorization and password reset tests
 ./gradlew connectedDebugAndroidTest   # on a device: proves vault files are unreadable without the key
 ./gradlew assembleRelease         # R8-minified release build (configure signing first)
@@ -184,6 +184,9 @@ flowchart TB
 | `data/call/` | `CallManager`, WebRTC session, encrypted signaling over Firestore, audio routing, foreground service |
 | `domain/call/` | Call models, encrypted signal format, call policy (timeouts, status transitions) |
 | `ui/call/` | Call screen overlay, video renderer, permission request |
+| `data/decoy/` | Copies the chosen chats into the decoy vault |
+| `data/presence/` | Active status (online / last seen) |
+| `data/media/` | Photo shrinking, in-memory voice recorder and player, one-off location |
 | `data/expiry/` | Purge of expired messages (in-app loop + WorkManager) |
 | `domain/` | Models, repository interfaces, validation |
 | `ui/` | Compose screens and ViewModels |
@@ -199,12 +202,16 @@ flowchart TB
 | 4 | Disappearing messages: per-chat timer synced as an encrypted control message, always-filtered queries, WorkManager purge, Firestore TTL, server delete after delivery | ✅ |
 | 5 | Anti-snooping: FLAG_SECURE (also blocks the recents thumbnail), private notifications with a generic public version | ✅ |
 | 6 | Data-only FCM ping, sent / delivered / read ticks | ✅ |
-| 7 | Duress PIN opens a decoy vault with plausible chats; two indistinguishable slots | ✅ |
+| 7 | Duress PIN opens a decoy vault showing only the real chats the user picked (sample chats until then); two indistinguishable slots; biometrics can open it instead of the real one | ✅ |
 | – | No backups, R8 in release, no logs in release | ✅ |
 | 8 | Works on the free Spark plan: push relay (FCM HTTP v1), relay cron purge, 15-min inbox fallback | ✅ |
 | 9 | Audio and video calls: WebRTC peer to peer, HPKE-encrypted signaling, masked incoming-call notification, call history in chat, decoy-safe | ✅ |
 | 10 | Forgot password: 6-digit code by email (relay + Brevo) | ✅ |
 | 11 | Editable profile: photo, name, about; shown to contacts | ✅ |
+| 12 | Active status (online / last seen) for contacts, with an off switch | ✅ |
+| 13 | Voice calls can switch to video at any time | ✅ |
+| 14 | Encrypted photos, voice notes (up to 2 min) and locations | ✅ |
+| 15 | App sound excluded from screen recording (Android 10+) | ✅ |
 
 ## 4. Firestore access rules (summary)
 
@@ -215,6 +222,8 @@ flowchart TB
   recipient may delete one.
 - Receipts are writable **only by the recipient** and only move forward
   (delivered → read). The original sender may delete them.
+- Active status (`presence/{uid}`) is readable only by people in that user's
+  contact list.
 - FCM tokens (`users/{uid}/private/device`) are readable only by their owner
   and the push relay (service account).
 - Calls (`calls/{id}`) are readable only by caller and callee. Only the caller
@@ -268,7 +277,21 @@ Use two phones (or a phone and an emulator with Google Play), accounts **A** and
    Firestore.
 3. Have B send a message while the decoy is open: no notification appears. Lock,
    enter the real PIN: the message is there.
-4. Biometric unlock always opens the real vault.
+4. In the real space open *Privacy → Chat visibility*, enter the duress PIN and
+   switch one chat on. Lock, enter the duress PIN: only that chat is listed, with
+   its real messages, and the samples are gone. Switch it off again: it is gone.
+5. In the duress space, *Chat visibility* answers every PIN with "Wrong PIN".
+6. Turn on *Biometrics open this space* and lock: the fingerprint now opens the
+   duress space. Turning biometric unlock off and on in the real space's
+   *Privacy* points it back.
+
+**Photos, voice notes, location, active status**
+1. In a chat tap **+ → Photo** and pick one. It appears on both phones; tap it to
+   zoom. In Firestore the waiting message is ciphertext like any other.
+2. Tap the microphone, speak, tap send. Play it on the other phone.
+3. **+ → Location → Send.** The other phone shows the position and opens it in maps.
+4. With both apps open the chat header says "ONLINE"; leave the app on one phone and
+   the other shows "Last seen …". Turn *Privacy → Active status* off: both disappear.
 
 **Push on the free plan**
 1. With the relay deployed and `cuberchat.pushRelayUrl` set, lock B (or swipe
@@ -289,6 +312,8 @@ Use two phones (or a phone and an emulator with Google Play), accounts **A** and
    Mute, Speaker (voice calls start on the earpiece; the screen turns off near your ear).
 4. Repeat with the camera icon: B sees A's video full-screen and its own
    preview top-right. Try Camera off and Flip camera.
+   In a voice call tap **Video**: the other side sees your picture, and can tap
+   *Video* to send theirs.
 5. Hang up on either side: both see "Call ended", and the chat shows
    "Outgoing video call · 0:42" / "Incoming video call · 0:42".
 6. Let a call ring out: A sees "No answer", B's chat shows "Missed voice call".
@@ -302,6 +327,8 @@ Use two phones (or a phone and an emulator with Google Play), accounts **A** and
 **Anti-snooping**
 1. Try a screenshot anywhere in the app (including dialogs): blocked.
 2. Open the app switcher: the CuberChat preview is blank.
+3. Record the screen with sound while playing a voice note: the recording is black
+   and silent (set the recorder to *device audio*, not the microphone).
 
 ## 6. Known gaps
 
@@ -317,7 +344,7 @@ Use two phones (or a phone and an emulator with Google Play), accounts **A** and
   before going live.
 - **Instrumented tests** (`VaultDatabaseEncryptionTest`) compile but need a
   device or emulator to run.
-- **Calls, not yet built:** group calls, switching voice ↔ video mid-call, a
+- **Calls, not yet built:** group calls, a
   "minimise" button to chat during a call, Bluetooth headset routing, and
   Android Telecom integration (showing in the system call log, car/watch
   controls). Calls are untested on real devices in this repository; test steps
@@ -325,5 +352,10 @@ Use two phones (or a phone and an emulator with Google Play), accounts **A** and
 - **Without TURN** some calls between strict networks will not connect.
 - **Firestore rules tests** for `calls` were run against the emulator during
   development, but the suite is not part of the repository yet.
-- Not built: groups, attachments, multi-device, account recovery
+- **Attachments** are limited to one photo at a time (shrunk to about 480 KB),
+  2-minute voice notes, and the current position (no picking a place on a map, no
+  live location). Bigger files need Firebase Storage, which needs the Blaze plan.
+- **Older app versions** show new message types as "could not be decrypted" and
+  cannot switch a call to video. Update both phones.
+- Not built: groups, multi-device, account recovery
   (see SECURITY.md §7).

@@ -12,7 +12,21 @@ enum class MessageStatus {
     }
 }
 
-enum class MessageKind { TEXT, SYSTEM }
+enum class MessageKind {
+    TEXT,
+
+    /** Its bytes are a JPEG attachment. */
+    PHOTO,
+
+    /** Its bytes are an audio attachment; the text is the length in milliseconds. */
+    VOICE,
+
+    /** The text is a [GeoPoint]. */
+    LOCATION,
+
+    /** A local notice; the text is a [SystemEvents] code. */
+    SYSTEM,
+}
 
 /** A message as the UI sees it, read from the encrypted local database. */
 data class ChatMessage(

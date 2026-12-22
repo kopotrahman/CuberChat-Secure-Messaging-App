@@ -67,6 +67,22 @@ class MessageExpiryTest {
     }
 
     @Test
+    fun `attachments expire and are deleted with their message`() = runTest {
+        val expiresAt = clock.now() + 30_000
+        db.messageDao().insertWithAttachment(
+            MessageEntity("photo", conversation, "b", false, MessageKind.PHOTO, "", clock.now(), MessageStatus.DELIVERED, expiresAt, 30),
+            byteArrayOf(7),
+        )
+        assertEquals(1, db.messageDao().attachment("photo", clock.now())?.size)
+        assertEquals(listOf("photo"), db.messageDao().unreadIncomingIds(conversation, clock.now()))
+
+        clock.time = expiresAt // hidden before any purge ran
+        assertNull(db.messageDao().attachment("photo", clock.now()))
+        db.messageDao().deleteExpired(clock.now())
+        assertEquals(emptyList<String>(), db.copyDao().attachmentIds())
+    }
+
+    @Test
     fun `conversation summary ignores expired messages`() = runTest {
         db.conversationDao().insertIfAbsent(ConversationEntity(conversation, "b", timerSeconds = 30))
         insert("old", expiresAt = clock.now() - 1)

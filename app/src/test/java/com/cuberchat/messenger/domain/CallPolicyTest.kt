@@ -25,6 +25,24 @@ class CallPolicyTest {
     private val incomingConnected = state(CallDirection.INCOMING, CallPhase.CONNECTED)
 
     @Test
+    fun `turning the camera on makes a voice call a video call on speaker`() {
+        val video = outgoingConnected.withCameraOn()
+        assertTrue(video.isVideo && video.cameraOn && video.speakerOn)
+        // Already a video call: the user's own speaker choice is kept.
+        assertFalse(video.copy(speakerOn = false, cameraOn = false).withCameraOn().speakerOn)
+    }
+
+    @Test
+    fun `the other side's video never switches on this camera or speaker`() {
+        val receiving = incomingConnected.withRemoteVideo(true)
+        assertTrue(receiving.isVideo && receiving.remoteVideoOn)
+        assertFalse(receiving.cameraOn || receiving.speakerOn)
+        val stopped = receiving.withRemoteVideo(false)
+        assertTrue(stopped.isVideo)
+        assertFalse(stopped.remoteVideoOn)
+    }
+
+    @Test
     fun `caller learns how the callee responded`() {
         assertNull(CallPolicy.endReasonFor(outgoingRinging, RemoteCallStatus.RINGING))
         assertNull(CallPolicy.endReasonFor(outgoingRinging, RemoteCallStatus.ACCEPTED))

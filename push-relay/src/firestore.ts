@@ -44,9 +44,13 @@ async function authorized(env: Env, init: RequestInit = {}): Promise<RequestInit
   };
 }
 
-/** @returns the document's fields, or null if it does not exist. */
-export async function getDocument(env: Env, path: string): Promise<Fields | null> {
-  const response = await fetch(`${base(env)}/${path}`, await authorized(env));
+/**
+ * @param only fetches just these fields. Messages can carry a photo of almost 1 MB.
+ * @returns the document's fields, or null if it does not exist.
+ */
+export async function getDocument(env: Env, path: string, only: string[] = []): Promise<Fields | null> {
+  const mask = only.map((field) => `mask.fieldPaths=${encodeURIComponent(field)}`).join("&");
+  const response = await fetch(`${base(env)}/${path}${mask && `?${mask}`}`, await authorized(env));
   if (response.status === 404) return null;
   if (!response.ok) throw new Error(`firestore_get_${response.status}`);
   return decodeFields((await response.json()) as RestDocument);

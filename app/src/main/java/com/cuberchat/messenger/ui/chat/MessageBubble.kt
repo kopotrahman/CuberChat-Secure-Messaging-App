@@ -35,7 +35,7 @@ import com.cuberchat.messenger.ui.theme.CipherColors
 import com.cuberchat.messenger.ui.theme.MonoType
 
 @Composable
-fun MessageBubble(message: ChatMessage, now: Long, onRetry: () -> Unit) {
+fun MessageBubble(message: ChatMessage, now: Long, attachments: AttachmentAccess, onRetry: () -> Unit) {
     val mine = message.isOutgoing
     Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
         Surface(
@@ -52,7 +52,7 @@ fun MessageBubble(message: ChatMessage, now: Long, onRetry: () -> Unit) {
                 .then(if (message.status == MessageStatus.FAILED) Modifier.clickable(onClick = onRetry) else Modifier),
         ) {
             Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(message.text, style = MaterialTheme.typography.bodyLarge, color = CipherColors.TextPrimary)
+                MessageBody(message, attachments)
                 Row(
                     modifier = Modifier.align(Alignment.End),
                     verticalAlignment = Alignment.CenterVertically,

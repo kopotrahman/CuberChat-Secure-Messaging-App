@@ -10,7 +10,8 @@ and only decrypted on the recipient's phone. Firebase (the server) only ever
 stores ciphertext plus the routing information it needs to deliver it. On the
 phone, everything lives in an encrypted database that opens only with the
 user's PIN (or their biometric). A second "duress" PIN opens a decoy space
-with harmless chats, and nothing on the phone reveals that the decoy exists.
+that shows only the chats the user chose, and nothing on the phone reveals that
+the rest exist.
 
 ## 1. Message encryption (end-to-end)
 
@@ -52,6 +53,15 @@ administrator access to the Firebase project.
 Without the relay (or if a push is lost), a background check every 15 minutes
 looks for waiting messages and shows the same masked notification.
 
+**Photos, voice notes and locations** travel as ordinary messages, inside the
+same HPKE ciphertext, so the server cannot tell what they are; it can see that
+a message is large. Photos are shrunk and re-encoded on the phone, which removes
+their metadata (such as where they were taken). A voice note is recorded straight
+into memory, never to an unencrypted file. A location is read once, when the user
+confirms sharing it. No map preview is loaded, because that would tell a map
+server where the contact is; *Open in maps* hands the position to the maps app.
+All of them are stored in the encrypted database and follow the disappearing timer.
+
 ## 2. Storage on the phone
 
 - **Encrypted databases.** All chats, contacts and settings live in
@@ -80,9 +90,23 @@ looks for waiting messages and shows the same masked notification.
 
 ## 3. Duress PIN and decoy space
 
-Entering the duress PIN opens the decoy vault, pre-filled with ordinary
-conversations. It looks and behaves like the real app: you can read, send
-messages to the seeded chats (delivered locally, with normal ticks), add
+Entering the duress PIN opens the decoy vault. It starts with a few sample
+conversations. Under *Privacy → Chat visibility* (from the real space, after
+entering the duress PIN) the user picks which **real** chats it shows; the
+samples are removed when the first one is picked.
+
+- **Only picked chats are ever copied** into the decoy database, while the real
+  space is open. A chat that is switched off again is deleted from it at once.
+  Hidden chats are never written there, so the decoy cannot leak that they exist.
+- To do this, the real vault keeps the decoy's database key **inside the
+  encrypted real database**. The decoy holds no link back.
+- The decoy shows picked chats as they were when the real space was last open.
+  Anything written in them from the decoy stays local and is dropped the next time
+  the real space copies the chat.
+- In the decoy, *Chat visibility* looks the same, but every PIN is answered with
+  "Wrong PIN", as it is for a user who never set a duress PIN.
+
+It looks and behaves like the real app: you can read, send messages (delivered locally, with normal ticks), add
 contacts, change the PIN and settings. It never talks to the server, so
 real messages keep waiting, encrypted, on the server.
 
@@ -90,24 +114,33 @@ real messages keep waiting, encrypted, on the server.
 
 Optional, **on by default**. The real vault's key is encrypted with a Keystore
 key that needs a strong biometric for every use and is invalidated when a new
-fingerprint or face is enrolled. Biometrics **always open the real vault**,
-never the decoy.
+fingerprint or face is enrolled. Biometrics open **one** space: the real one, or,
+if chosen under *Privacy → Chat visibility*, the decoy. The real space then opens
+only with its PIN.
+
+**Different fingers for different spaces are not possible.** Android tells an app
+only that *an* enrolled biometric matched, never which finger or face it was. An
+app that claimed otherwise could open the real chats with the "duress" finger.
 
 > **Risk to explain to users:** anyone who can force the owner's finger onto
-> the sensor opens the real chats, and the duress PIN does not help then. Users
-> facing that risk should turn biometric unlock off in *Privacy*.
+> the sensor opens the space biometrics are set to. Users facing that risk should
+> point biometrics at the decoy, or turn them off in *Privacy*.
 
 ## 5. Anti-snooping
 
 - `FLAG_SECURE` on the single activity, plus all its dialogs and menus: blocks
   screenshots, screen recording, casting and the app-switcher thumbnail. It
   cannot be turned off.
+- Sound is protected too: no other app, including the phone's built-in screen
+  recorder, may capture CuberChat's audio (Android 10+; older versions have no
+  such capture). A second device, or a microphone near the speaker, still can.
 - Notifications always say only "New message", including on the lock screen
   (`VISIBILITY_PRIVATE` with a generic public version). While the decoy is open,
   no notifications are shown at all.
 - The chat list masks message previews.
 - Auto-lock after a configurable time in the background (immediately up to
-  15 min; default 30 s). Every cold start is locked.
+  15 min; default 30 s). Every cold start is locked. One exception: while
+  Android's photo picker is open, the app allows at least 60 s.
 - Release builds contain no log calls at all; debug logs never include message
   text, keys or PINs.
 
@@ -140,6 +173,9 @@ to the call. A TURN server, when used, forwards packets it cannot decrypt.
 placed and answered, and how it ended (`ringing`, `accepted`, `declined`,
 `busy`, `missed`, `ended`). Call documents are deleted when the call ends and
 purged by the relay after 24 hours at the latest.
+
+**Switching to video:** a voice call can become a video call at any time. Each
+side's camera turns on only when that person taps the button.
 
 **Duress and locking:** incoming calls only ring while the real vault is open
 or the app is locked (then as a masked "Incoming call" notification; the caller
@@ -174,6 +210,14 @@ re-encoded on the phone, which strips the original's metadata such as location.
 Each vault keeps its own copy: a profile edited in the decoy looks saved but
 never reaches the server.
 
+## 6e. Active status
+
+"Online" and "Last seen" are **not** end-to-end encrypted: the server sees them.
+The Firestore rules let only people in the user's own contact list read them, plus
+anyone the user has written to, called or answered (they are added to that list). It is on by default
+and can be turned off in *Privacy*, which deletes it from the server and hides
+other people's status as well. The decoy never publishes or shows it.
+
 ## 7. Known limits
 
 These are deliberate trade-offs of the current design. Please read them before
@@ -203,8 +247,10 @@ making promises to end users.
 5. **6-digit PIN.** A million possibilities. Protection relies on the Keystore
    binding plus rate limiting. A forensic lab able to extract Keystore keys from
    the phone's secure hardware could brute-force the PIN offline.
-6. **Decoy limits.** The decoy content is created once at setup and does not
-   grow on its own. Anyone who knows that CuberChat *has* a duress feature
+6. **Decoy limits.** Picked chats show no new messages while only the decoy is
+   used, and sample chats never grow. If someone also holds the other person's
+   phone, they can compare. Picked chats can be read by whoever forces the duress
+   PIN, so pick only harmless ones. Anyone who knows that CuberChat *has* a duress feature
    knows a decoy might exist, but can't prove it from the phone. Biometric unlock
    cannot be enabled from the decoy (it reports "couldn't enable", like a sensor
    error). "Sign out & erase" wipes **both** vaults, including from the decoy.

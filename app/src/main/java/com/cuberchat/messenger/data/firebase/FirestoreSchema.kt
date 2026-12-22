@@ -11,6 +11,7 @@ package com.cuberchat.messenger.data.firebase
  * conversations/{lowUid_highUid}                ConversationFields
  * conversations/{id}/messages/{messageId}       MessageFields (ciphertext only)
  * conversations/{id}/receipts/{messageId}       ReceiptFields
+ * presence/{uid}                                PresenceFields (readable by the user's contacts)
  * calls/{callId}                                CallFields (encrypted SDP offer/answer)
  * calls/{callId}/candidates/{candidateId}       CandidateFields (encrypted ICE candidate)
  * ```
@@ -25,6 +26,7 @@ internal object FirestoreSchema {
     const val CONVERSATIONS = "conversations"
     const val MESSAGES = "messages"
     const val RECEIPTS = "receipts"
+    const val PRESENCE = "presence"
     const val CALLS = "calls"
     const val CANDIDATES = "candidates"
 
@@ -86,6 +88,11 @@ internal object FirestoreSchema {
         const val PAYLOAD = "payload"
         const val CREATED_AT = "createdAt"
         const val EXPIRE_AT = "expireAt"
+    }
+
+    object PresenceFields {
+        const val ONLINE = "online"
+        const val LAST_SEEN = "lastSeen"
     }
 
     object ReceiptFields {

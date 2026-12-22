@@ -64,6 +64,7 @@ fun CallOverlay(viewModel: CallViewModel = hiltViewModel()) {
     val localVideo by viewModel.localVideo.collectAsStateWithLifecycle()
     val remoteVideo by viewModel.remoteVideo.collectAsStateWithLifecycle()
     val requestPermissions = rememberCallPermissionRequest()
+    val requestCamera = rememberCallPermissionRequest(cameraRequired = true)
 
     BackHandler { }
 
@@ -73,7 +74,7 @@ fun CallOverlay(viewModel: CallViewModel = hiltViewModel()) {
             .background(CipherColors.ContainerLowest),
     ) {
         val remote = remoteVideo
-        if (current.isVideo && remote != null && current.phase == CallPhase.CONNECTED) {
+        if (current.remoteVideoOn && remote != null && current.phase == CallPhase.CONNECTED) {
             VideoRenderer(remote, viewModel.eglContext, Modifier.fillMaxSize())
         } else {
             PeerBackdrop(current)
@@ -89,7 +90,7 @@ fun CallOverlay(viewModel: CallViewModel = hiltViewModel()) {
                 onHangUp = viewModel::hangUp,
                 onToggleMute = viewModel::toggleMute,
                 onToggleSpeaker = viewModel::toggleSpeaker,
-                onToggleCamera = viewModel::toggleCamera,
+                onToggleCamera = { if (current.cameraOn) viewModel.toggleCamera() else requestCamera(true, viewModel::turnOnCamera) },
                 onSwitchCamera = viewModel::switchCamera,
             )
         }
@@ -112,7 +113,7 @@ fun CallOverlay(viewModel: CallViewModel = hiltViewModel()) {
     }
 }
 
-/** Avatar initial on a soft gradient: voice calls, and video before the picture arrives. */
+/** Avatar initial on a soft gradient: voice calls, and video while the other camera is off. */
 @Composable
 private fun PeerBackdrop(call: CallState) {
     Box(
@@ -229,6 +230,14 @@ private fun CallControls(
                         onClick = onToggleCamera,
                     )
                     ToggleAction(R.drawable.ic_flip_camera, R.string.call_flip_camera, active = false, onClick = onSwitchCamera)
+                } else {
+                    ToggleAction(
+                        R.drawable.ic_videocam,
+                        R.string.call_add_video,
+                        active = false,
+                        enabled = call.phase == CallPhase.CONNECTED,
+                        onClick = onToggleCamera,
+                    )
                 }
             }
             Spacer(Modifier.height(28.dp))
@@ -255,10 +264,17 @@ private fun RoundAction(@DrawableRes icon: Int, @StringRes label: Int, color: Co
 
 /** A switch-like control: highlighted while [active] (muted, speaker on, camera off). */
 @Composable
-private fun ToggleAction(@DrawableRes icon: Int, @StringRes label: Int, active: Boolean, onClick: () -> Unit) {
+private fun ToggleAction(
+    @DrawableRes icon: Int,
+    @StringRes label: Int,
+    active: Boolean,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(72.dp)) {
         FilledIconButton(
             onClick = onClick,
+            enabled = enabled,
             modifier = Modifier.size(56.dp),
             colors = IconButtonDefaults.filledIconButtonColors(
                 containerColor = if (active) CipherColors.TextPrimary else CipherColors.ContainerHighest.copy(alpha = 0.85f),

@@ -10,6 +10,7 @@ rules_version = '2';
 //   conversations/{lowUid_highUid}           1:1 conversation, ID = sorted UIDs joined by "_"
 //   conversations/{id}/messages/{messageId}  HPKE ciphertext + routing metadata, immutable
 //   conversations/{id}/receipts/{messageId}  delivered/read receipts, written by the recipient only
+//   presence/{uid}                           active status, readable by the owner's contacts
 //   calls/{callId}                           1:1 call signaling: HPKE-encrypted SDP offer/answer
 //   calls/{callId}/candidates/{candidateId}  HPKE-encrypted ICE candidates
 //
@@ -106,6 +107,22 @@ service cloud.firestore {
       }
     }
 
+    // ---- Active status -----------------------------------------------------
+
+    // Only people in the owner's own contact list may see it, so knowing
+    // someone's UID or email is not enough to watch when they are online.
+    match /presence/{uid} {
+      allow get: if isSelf(uid)
+        || (signedIn() && exists(/databases/$(database)/documents/users/$(uid)/contacts/$(request.auth.uid)));
+      allow list: if false;
+      allow create, update: if isSelf(uid)
+        && request.resource.data.keys().hasOnly(['online', 'lastSeen'])
+        && request.resource.data.keys().hasAll(['online', 'lastSeen'])
+        && request.resource.data.online is bool
+        && request.resource.data.lastSeen == request.time;
+      allow delete: if isSelf(uid);
+    }
+
     // ---- Conversations -----------------------------------------------------
 
     function participantsOf(conversationId) {
@@ -149,8 +166,9 @@ service cloud.firestore {
           && request.resource.data.senderId == request.auth.uid
           && isOtherMember(conversationId, request.resource.data.recipientId)
           && isNonEmptyString(request.resource.data.scheme, 64)
-          // Base64 HPKE ciphertext of at most 4,000 characters of text, with headroom.
-          && isNonEmptyString(request.resource.data.payload, 65536)
+          // Base64 HPKE ciphertext: text, a location, or a shrunken photo or voice note.
+          // Firestore itself caps a document at 1 MiB.
+          && isNonEmptyString(request.resource.data.payload, 900000)
           && request.resource.data.sentAt == request.time
           // TTL policy field; bounded so nothing can be parked on the server indefinitely.
           && request.resource.data.expireAt is timestamp

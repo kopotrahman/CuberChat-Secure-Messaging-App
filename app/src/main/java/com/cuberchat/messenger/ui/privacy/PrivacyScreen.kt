@@ -27,6 +27,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,6 +60,7 @@ import kotlinx.coroutines.launch
 fun PrivacyScreen(
     onEditProfile: () -> Unit,
     onChangePin: () -> Unit,
+    onChatVisibility: () -> Unit,
     viewModel: PrivacyViewModel = hiltViewModel(),
 ) {
     val profile by viewModel.profile.collectAsStateWithLifecycle()
@@ -66,6 +68,8 @@ fun PrivacyScreen(
     val biometricEnabled by viewModel.biometricEnabled.collectAsStateWithLifecycle()
     val biometricFailed by viewModel.biometricFailed.collectAsStateWithLifecycle()
     val autoLock by viewModel.autoLockSeconds.collectAsStateWithLifecycle()
+    val shareActiveStatus by viewModel.shareActiveStatus.collectAsStateWithLifecycle()
+    LaunchedEffect(viewModel) { viewModel.refreshBiometric() }
     val activity = LocalActivity.current as? FragmentActivity
     val scope = rememberCoroutineScope()
     var confirmErase by remember { mutableStateOf(false) }
@@ -118,6 +122,15 @@ fun PrivacyScreen(
                 }
                 HorizontalDivider(color = CipherColors.GhostStroke)
                 SettingRow(
+                    icon = R.drawable.ic_visibility,
+                    title = stringResource(R.string.visibility_title),
+                    subtitle = stringResource(R.string.visibility_row_body),
+                    onClick = onChatVisibility,
+                ) {
+                    Icon(painterResource(R.drawable.ic_chevron_right), null, tint = CipherColors.TextMuted)
+                }
+                HorizontalDivider(color = CipherColors.GhostStroke)
+                SettingRow(
                     icon = R.drawable.ic_timer,
                     title = stringResource(R.string.privacy_auto_lock),
                     subtitle = stringResource(R.string.privacy_auto_lock_body),
@@ -128,6 +141,10 @@ fun PrivacyScreen(
 
             SectionLabel(stringResource(R.string.privacy_anti_snooping))
             CipherCard(Modifier.fillMaxWidth()) {
+                SettingRow(R.drawable.ic_schedule, stringResource(R.string.privacy_active_status), stringResource(R.string.privacy_active_status_body)) {
+                    CipherSwitch(shareActiveStatus, enabled = true, onCheckedChange = viewModel::setShareActiveStatus)
+                }
+                HorizontalDivider(color = CipherColors.GhostStroke)
                 SettingRow(R.drawable.ic_shield, stringResource(R.string.privacy_screenshots), stringResource(R.string.privacy_screenshots_body)) {
                     StatusPill(stringResource(R.string.privacy_always_on))
                 }
@@ -202,7 +219,7 @@ private fun ProfileCard(profile: UserProfile, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SettingRow(
+internal fun SettingRow(
     @DrawableRes icon: Int,
     title: String,
     subtitle: String?,
@@ -230,7 +247,7 @@ private fun SettingRow(
 }
 
 @Composable
-private fun CipherSwitch(checked: Boolean, enabled: Boolean, onCheckedChange: (Boolean) -> Unit) {
+internal fun CipherSwitch(checked: Boolean, enabled: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Switch(
         checked = checked,
         enabled = enabled,

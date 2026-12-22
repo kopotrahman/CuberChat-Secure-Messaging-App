@@ -81,7 +81,7 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
     case "/v1/notify/message": {
       const { conversationId, messageId } = body;
       if (!isSafeId(conversationId) || !isSafeId(messageId)) throw new HttpError(400, "bad_ids");
-      const message = await getDocument(env, `conversations/${conversationId}/messages/${messageId}`);
+      const message = await getDocument(env, `conversations/${conversationId}/messages/${messageId}`, ["senderId", "recipientId"]);
       const recipientId = recipientForMessage(message, callerId);
       return json(200, { delivered: await pushTo(env, recipientId, "new_message") });
     }

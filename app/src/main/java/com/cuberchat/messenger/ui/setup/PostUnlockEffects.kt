@@ -40,7 +40,7 @@ fun PostUnlockEffects(viewModel: PostUnlockViewModel = hiltViewModel()) {
         if (enrollment.offerAfterSetup) {
             enrollment.offerAfterSetup = false
             runCatching { enrollment.prepareCipher() }.getOrNull()?.let { cipher ->
-                activity.authenticateWithBiometric(cipher, title, cancel)?.let(enrollment::enable)
+                activity.authenticateWithBiometric(cipher, title, cancel)?.let { enrollment.enable(it) }
             }
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

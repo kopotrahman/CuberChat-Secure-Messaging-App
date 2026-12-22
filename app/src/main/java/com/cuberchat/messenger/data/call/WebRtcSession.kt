@@ -1,5 +1,6 @@
 package com.cuberchat.messenger.data.call
 
+import android.os.SystemClock
 import com.cuberchat.messenger.domain.call.CallSignal
 import com.cuberchat.messenger.domain.call.IceServerConfig
 import kotlin.coroutines.resume
@@ -14,12 +15,15 @@ import org.webrtc.DefaultVideoEncoderFactory
 import org.webrtc.IceCandidate
 import org.webrtc.MediaConstraints
 import org.webrtc.MediaStream
+import org.webrtc.MediaStreamTrack
 import org.webrtc.PeerConnection
 import org.webrtc.PeerConnectionFactory
+import org.webrtc.RtpSender
 import org.webrtc.RtpTransceiver
 import org.webrtc.SdpObserver
 import org.webrtc.SessionDescription
 import org.webrtc.SurfaceTextureHelper
+import org.webrtc.VideoSink
 import org.webrtc.VideoSource
 import org.webrtc.VideoTrack
 import org.webrtc.audio.JavaAudioDeviceModule
@@ -29,15 +33,17 @@ import org.webrtc.audio.JavaAudioDeviceModule
  * offer/answer/ICE steps. Media is end-to-end encrypted by WebRTC itself
  * (DTLS-SRTP), keyed through the encrypted signaling.
  *
+ * Every call negotiates a video channel, which stays empty in a voice call.
+ * Either side can therefore turn its camera on at any time ([enableCamera])
+ * without new signaling; the other side notices when frames arrive.
+ *
  * Not thread-safe: [CallManager] calls it from a single-threaded dispatcher.
  * [Listener] callbacks arrive on WebRTC's own threads.
  */
 class WebRtcSession(
     environment: WebRtcEnvironment,
     iceServers: List<IceServerConfig>,
-    /** Negotiate video (both directions). */
-    private val video: Boolean,
-    /** Capture and send the camera (needs the CAMERA permission). */
+    /** Send the camera from the start (needs the CAMERA permission). */
     sendVideo: Boolean,
     private val listener: Listener,
 ) {
@@ -72,8 +78,19 @@ class WebRtcSession(
     private var videoSource: VideoSource? = null
     private var capturing = false
 
-    /** This phone's camera, for the local preview. Null for audio calls or without a camera. */
-    val localVideoTrack: VideoTrack? = if (video && sendVideo) createCameraTrack() else null
+    /** This phone's camera, for the local preview. Null until the camera is first used. */
+    var localVideoTrack: VideoTrack? = if (sendVideo) createCameraTrack() else null
+        private set
+
+    /** The outgoing half of the video channel; null if the other side does not support one. */
+    private var videoSender: RtpSender? = null
+
+    @Volatile private var lastRemoteFrameAt = 0L
+    private val remoteFrameWatch = VideoSink { lastRemoteFrameAt = SystemClock.elapsedRealtime() }
+
+    /** True while the other side's camera frames keep arriving. */
+    val isReceivingVideo: Boolean
+        get() = lastRemoteFrameAt != 0L && SystemClock.elapsedRealtime() - lastRemoteFrameAt < REMOTE_VIDEO_TIMEOUT_MS
 
     private val peer: PeerConnection = factory.createPeerConnection(rtcConfiguration(iceServers), Observer())
         ?: error("PeerConnection could not be created")
@@ -84,12 +101,14 @@ class WebRtcSession(
 
     init {
         peer.addTrack(audioTrack, listOf(STREAM_ID))
-        localVideoTrack?.let { peer.addTrack(it, listOf(STREAM_ID)) }
     }
 
     /** Caller: creates the offer and sets it locally. @return the offer SDP. */
     suspend fun createOffer(): String {
-        val offer = awaitCreate { peer.createOffer(it, constraints()) }
+        val sendAndReceive = RtpTransceiver.RtpTransceiverInit(RtpTransceiver.RtpTransceiverDirection.SEND_RECV, listOf(STREAM_ID))
+        videoSender = peer.addTransceiver(MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO, sendAndReceive).sender
+        attachCamera()
+        val offer = awaitCreate { peer.createOffer(it, MediaConstraints()) }
         awaitSet { peer.setLocalDescription(it, offer) }
         return offer.description
     }
@@ -98,7 +117,13 @@ class WebRtcSession(
     suspend fun acceptOffer(offerSdp: String): String {
         awaitSet { peer.setRemoteDescription(it, SessionDescription(SessionDescription.Type.OFFER, offerSdp)) }
         onRemoteDescriptionSet()
-        val answer = awaitCreate { peer.createAnswer(it, constraints()) }
+        peer.transceivers.firstOrNull { it.mediaType == MediaStreamTrack.MediaType.MEDIA_TYPE_VIDEO }?.let { channel ->
+            channel.direction = RtpTransceiver.RtpTransceiverDirection.SEND_RECV
+            channel.sender.streams = listOf(STREAM_ID)
+            videoSender = channel.sender
+        }
+        attachCamera()
+        val answer = awaitCreate { peer.createAnswer(it, MediaConstraints()) }
         awaitSet { peer.setLocalDescription(it, answer) }
         return answer.description
     }
@@ -118,6 +143,21 @@ class WebRtcSession(
 
     fun setMicEnabled(enabled: Boolean) {
         audioTrack.setEnabled(enabled)
+    }
+
+    /**
+     * Turns the camera on, in a voice call too. Needs the CAMERA permission.
+     * @return false if there is no camera or the call has no video channel.
+     */
+    fun enableCamera(): Boolean {
+        if (closed || videoSender == null) return false
+        if (localVideoTrack == null) {
+            localVideoTrack = createCameraTrack() ?: return false
+            attachCamera()
+        } else {
+            setCameraEnabled(true)
+        }
+        return true
     }
 
     /** Turning the camera off also stops capturing, so the camera indicator goes out. */
@@ -172,15 +212,15 @@ class WebRtcSession(
         return factory.createVideoTrack("video0", source)
     }
 
+    private fun attachCamera() {
+        // The track stays ours to dispose, in close().
+        localVideoTrack?.let { videoSender?.setTrack(it, false) }
+    }
+
     private fun onRemoteDescriptionSet() {
         remoteDescriptionSet = true
         pendingRemoteCandidates.forEach(peer::addIceCandidate)
         pendingRemoteCandidates.clear()
-    }
-
-    private fun constraints() = MediaConstraints().apply {
-        mandatory += MediaConstraints.KeyValuePair("OfferToReceiveAudio", "true")
-        mandatory += MediaConstraints.KeyValuePair("OfferToReceiveVideo", video.toString())
     }
 
     private fun rtcConfiguration(servers: List<IceServerConfig>) = PeerConnection.RTCConfiguration(
@@ -237,7 +277,9 @@ class WebRtcSession(
             listener.onConnectionStateChanged(newState)
 
         override fun onTrack(transceiver: RtpTransceiver) {
-            (transceiver.receiver.track() as? VideoTrack)?.let(listener::onRemoteVideoTrack)
+            val track = transceiver.receiver.track() as? VideoTrack ?: return
+            track.addSink(remoteFrameWatch)
+            listener.onRemoteVideoTrack(track)
         }
 
         override fun onSignalingChange(state: PeerConnection.SignalingState?) = Unit
@@ -256,5 +298,6 @@ class WebRtcSession(
         const val CAPTURE_WIDTH = 1280
         const val CAPTURE_HEIGHT = 720
         const val CAPTURE_FPS = 30
+        const val REMOTE_VIDEO_TIMEOUT_MS = 3_000L
     }
 }

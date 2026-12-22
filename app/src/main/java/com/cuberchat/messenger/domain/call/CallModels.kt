@@ -83,11 +83,26 @@ data class CallState(
     val cameraOn: Boolean = media == CallMedia.VIDEO,
     /** The self-preview is mirrored only for the front camera. */
     val frontCamera: Boolean = true,
+    /** The other side's camera picture is arriving right now. */
+    val remoteVideoOn: Boolean = false,
     /** `SystemClock.elapsedRealtime()` when media started flowing; drives the call timer. */
     val connectedAtElapsed: Long? = null,
 ) {
     val isVideo: Boolean get() = media == CallMedia.VIDEO
     val isActive: Boolean get() = phase != CallPhase.ENDED
+
+    /** This user's camera went live. A voice call becomes a video call and moves to the speaker. */
+    fun withCameraOn(): CallState = copy(media = CallMedia.VIDEO, cameraOn = true, speakerOn = speakerOn || !isVideo)
+
+    /**
+     * The other side's picture started or stopped arriving. It turns a voice call
+     * into a video call, but never switches on this user's camera or speaker.
+     */
+    fun withRemoteVideo(receiving: Boolean): CallState = when {
+        receiving == remoteVideoOn -> this
+        receiving -> copy(media = CallMedia.VIDEO, remoteVideoOn = true, cameraOn = isVideo && cameraOn)
+        else -> copy(remoteVideoOn = false)
+    }
 }
 
 /** A STUN/TURN server for WebRTC. */

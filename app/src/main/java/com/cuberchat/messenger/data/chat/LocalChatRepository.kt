@@ -12,7 +12,7 @@ import com.cuberchat.messenger.domain.Clock
 import com.cuberchat.messenger.domain.model.ChatMessage
 import com.cuberchat.messenger.domain.model.ConversationSummary
 import com.cuberchat.messenger.domain.model.DisappearingTimer
-import com.cuberchat.messenger.domain.model.MessageKind
+import com.cuberchat.messenger.domain.model.Draft
 import com.cuberchat.messenger.domain.model.MessageStatus
 import com.cuberchat.messenger.domain.model.SystemEvents
 import com.cuberchat.messenger.domain.repository.ChatRepository
@@ -81,8 +81,9 @@ class LocalChatRepository @Inject constructor(
         db.conversationDao().observeTimer(writer.conversationIdWith(peerId)).map { it ?: 0L }
     }
 
-    override suspend fun sendText(peerId: String, text: String) {
+    override suspend fun send(peerId: String, draft: Draft) {
         val db = vault.requireSession().database
+        val content = draft.toStored()
         val conversation = writer.ensureConversation(peerId)
         val now = clock.now()
         val message = MessageEntity(
@@ -90,16 +91,19 @@ class LocalChatRepository @Inject constructor(
             conversationId = conversation.id,
             senderId = writer.selfId(),
             outgoing = true,
-            kind = MessageKind.TEXT,
-            text = text,
+            kind = content.kind,
+            text = content.text,
             sentAt = now,
             status = MessageStatus.PENDING,
             expiresAt = conversation.timerSeconds.takeIf { it > 0 }?.let { now + it * 1000 },
             expiresInSeconds = conversation.timerSeconds,
         )
-        db.messageDao().insert(message)
+        db.messageDao().insertWithAttachment(message, content.data)
         deliver(db, peerId, message)
     }
+
+    override suspend fun attachment(messageId: String): ByteArray? =
+        vault.requireSession().database.messageDao().attachment(messageId, clock.now())
 
     override suspend fun retry(messageId: String) {
         val db = vault.requireSession().database
@@ -144,13 +148,14 @@ class LocalChatRepository @Inject constructor(
             return
         }
         try {
+            val body = StoredContent(message.kind, message.text, db.messageDao().attachment(message.id, clock.now()))
             transport.send(
                 OutgoingMessage(
                     id = message.id,
                     conversationId = message.conversationId,
                     senderId = message.senderId,
                     recipientId = peerId,
-                    content = MessageContent.Text(message.text, message.expiresInSeconds),
+                    content = body.toMessageContent(message.expiresInSeconds),
                 ),
             )
             db.messageDao().setStatus(message.id, MessageStatus.SENT)

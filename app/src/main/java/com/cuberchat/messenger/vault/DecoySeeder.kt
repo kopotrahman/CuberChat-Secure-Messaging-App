@@ -72,11 +72,11 @@ class DecoySeeder @Inject constructor(
         TinkProtoKeysetFormat.serializeKeysetWithoutSecret(HpkeCryptoService.generateKeyset().publicKeysetHandle),
     )
 
-    private companion object {
-        const val UID_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
-        const val DAY = 24 * 60L
+    companion object {
+        private const val UID_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
+        private const val DAY = 24 * 60L
 
-        val SCRIPTS = listOf(
+        private val SCRIPTS = listOf(
             Script(
                 "Amma", "amma.home.dhaka@gmail.com",
                 listOf(
@@ -117,5 +117,8 @@ class DecoySeeder @Inject constructor(
                 ),
             ),
         )
+
+        /** Identifies the sample chats, so they can be removed once real ones are shown. */
+        val SAMPLE_EMAILS: List<String> = SCRIPTS.map { it.email }
     }
 }

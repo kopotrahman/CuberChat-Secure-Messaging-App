@@ -31,6 +31,19 @@ interface VaultManager {
     /** Re-seals the open vault's slot under [newPin]. [currentPin] must open that same vault. */
     suspend fun changePin(currentPin: String, newPin: String): ChangePinResult
 
+    /**
+     * Lets the open real vault reach the decoy from now on: [duressPin] must open
+     * the decoy slot, whose key is then kept inside the real vault. In the decoy
+     * every PIN is answered as wrong, exactly as a mistyped one is in the real vault.
+     */
+    suspend fun linkDecoy(duressPin: String): UnlockResult
+
+    /** Runs [block] on the decoy database. @return false if the real vault is not open or not linked. */
+    suspend fun withDecoyDatabase(block: suspend (AppDatabase) -> Unit): Boolean
+
+    /** The linked decoy's slot payload, for sealing under the biometric key. Caller must wipe it. */
+    suspend fun decoyPayload(): ByteArray?
+
     fun lock()
 
     /** Locks and permanently deletes both vaults and their metadata. */

@@ -1,7 +1,10 @@
 package com.cuberchat.messenger.vault
 
+import com.cuberchat.messenger.data.local.AppDatabase
+import com.cuberchat.messenger.data.local.SettingEntity
 import com.cuberchat.messenger.data.local.VaultDatabaseFactory
 import java.security.SecureRandom
+import java.util.Base64
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -116,6 +119,52 @@ class DefaultVaultManager(
                 results.filterNotNull().forEach(SlotPayload::wipe)
             }
         }
+    }
+
+    override suspend fun linkDecoy(duressPin: String): UnlockResult = withContext(dispatcher) {
+        mutex.withLock {
+            guard.remainingLockoutMs().takeIf { it > 0 }?.let { return@withLock UnlockResult.LockedOut(it) }
+            val opened = readMetadata().slots.map { slotCrypto.open(duressPin, it) }
+            try {
+                val open = _session.value
+                val decoy = opened.firstOrNull { it != null && it.isDecoy && open != null && it.fileIndex != open.fileIndex }
+                if (decoy == null || open == null) return@withLock UnlockResult.WrongPin(guard.recordFailure())
+                val encoded = decoy.encode()
+                open.database.settingsDao().put(SettingEntity(SettingKeys.DECOY_LINK, Base64.getEncoder().encodeToString(encoded)))
+                encoded.fill(0)
+                guard.recordSuccess()
+                UnlockResult.Success
+            } finally {
+                opened.filterNotNull().forEach(SlotPayload::wipe)
+            }
+        }
+    }
+
+    override suspend fun withDecoyDatabase(block: suspend (AppDatabase) -> Unit): Boolean = withContext(dispatcher) {
+        // Holding the mutex keeps the decoy from being unlocked or erased meanwhile.
+        mutex.withLock {
+            val payload = linkedPayload() ?: return@withLock false
+            val database = databases.open(FILE_NAMES[payload.fileIndex], payload.dbKey.copyOf())
+            payload.wipe()
+            try {
+                block(database)
+            } finally {
+                database.close()
+            }
+            true
+        }
+    }
+
+    override suspend fun decoyPayload(): ByteArray? = withContext(dispatcher) {
+        mutex.withLock { linkedPayload()?.let { payload -> payload.encode().also { payload.wipe() } } }
+    }
+
+    private suspend fun linkedPayload(): SlotPayload? {
+        val open = _session.value?.takeUnless { it.isDecoy } ?: return null
+        val link = open.database.settingsDao().get(SettingKeys.DECOY_LINK) ?: return null
+        val payload = SlotPayload.decode(Base64.getDecoder().decode(link))
+        check(payload.isDecoy && payload.fileIndex != open.fileIndex) { "Bad link" }
+        return payload
     }
 
     override fun lock() {

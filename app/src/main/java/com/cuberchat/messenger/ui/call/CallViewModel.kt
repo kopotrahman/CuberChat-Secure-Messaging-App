@@ -39,5 +39,6 @@ class CallViewModel @Inject constructor(
     fun toggleMute() = calls.toggleMute()
     fun toggleSpeaker() = calls.toggleSpeaker()
     fun toggleCamera() = calls.toggleCamera()
+    fun turnOnCamera() = calls.turnOnCamera()
     fun switchCamera() = calls.switchCamera()
 }

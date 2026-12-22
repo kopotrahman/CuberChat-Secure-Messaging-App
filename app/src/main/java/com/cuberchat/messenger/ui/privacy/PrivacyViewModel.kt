@@ -45,12 +45,26 @@ class PrivacyViewModel @Inject constructor(
     val autoLockSeconds: StateFlow<Long?> = settings.observeAutoLockSeconds()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    val shareActiveStatus: StateFlow<Boolean> = settings.observeShareActiveStatus()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    fun setShareActiveStatus(share: Boolean) {
+        viewModelScope.launch { settings.setShareActiveStatus(share) }
+    }
+
+    /** Another screen may have changed it meanwhile. */
+    fun refreshBiometric() {
+        _biometricEnabled.value = biometric.isEnabled()
+    }
+
     fun prepareBiometricCipher(): Cipher? = runCatching { biometric.prepareCipher() }.getOrNull()
 
     fun onBiometricAuthenticated(cipher: Cipher) {
-        val enabled = runCatching { biometric.enable(cipher) }.getOrDefault(false)
-        _biometricEnabled.value = enabled
-        _biometricFailed.value = !enabled
+        viewModelScope.launch {
+            val enabled = runCatching { biometric.enable(cipher) }.getOrDefault(false)
+            _biometricEnabled.value = enabled
+            _biometricFailed.value = !enabled
+        }
     }
 
     fun disableBiometric() {

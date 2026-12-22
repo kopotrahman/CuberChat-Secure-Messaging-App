@@ -2,6 +2,7 @@ package com.cuberchat.messenger.data.local
 
 import androidx.room.ColumnInfo
 import androidx.room.Entity
+import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.cuberchat.messenger.domain.model.MessageKind
@@ -46,6 +47,23 @@ data class MessageEntity(
     val expiresAt: Long?,
     /** Timer that applied when sent; resent unchanged on retry. */
     val expiresInSeconds: Long,
+)
+
+/** The bytes of a photo or voice message. Kept apart so message lists stay light; deleted with its message. */
+@Entity(
+    tableName = "attachments",
+    foreignKeys = [
+        ForeignKey(
+            entity = MessageEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["messageId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+class AttachmentEntity(
+    @PrimaryKey val messageId: String,
+    @ColumnInfo(typeAffinity = ColumnInfo.BLOB) val data: ByteArray,
 )
 
 @Entity(tableName = "settings")

@@ -174,6 +174,49 @@ class DefaultVaultManagerTest {
     }
 
     @Test
+    fun `the real vault reaches the decoy only after the duress PIN was entered`() = scope.runTest {
+        val manager = newManager().apply { setUp(realPin, duressPin); lock() }
+        manager.unlock(realPin)
+        assertFalse(manager.withDecoyDatabase { })
+        assertNull(manager.decoyPayload())
+        assertEquals(UnlockResult.WrongPin(0), manager.linkDecoy(realPin))
+        assertEquals(UnlockResult.WrongPin(0), manager.linkDecoy("000000"))
+        assertFalse(manager.withDecoyDatabase { })
+
+        assertEquals(UnlockResult.Success, manager.linkDecoy(duressPin))
+        manager.lock()
+        assertFalse(manager.withDecoyDatabase { })
+
+        // Remembered inside the real vault, across restarts.
+        val restarted = newManager().apply { unlock(realPin) }
+        val realFile = databases.opened.last().fileName
+        assertTrue(restarted.withDecoyDatabase { })
+        assertNotEquals(realFile, databases.opened.last().fileName)
+        val payload = restarted.decoyPayload()!!
+        restarted.lock()
+        restarted.unlockWithPayload(payload)
+        assertTrue(restarted.session.value!!.isDecoy)
+    }
+
+    @Test
+    fun `in the decoy every PIN looks wrong and the attempts are limited`() = scope.runTest {
+        val manager = newManager().apply { setUp(realPin, duressPin); lock() }
+        manager.unlock(duressPin)
+        assertEquals(UnlockResult.WrongPin(0), manager.linkDecoy(duressPin))
+        assertEquals(UnlockResult.WrongPin(0), manager.linkDecoy(realPin))
+        assertFalse(manager.withDecoyDatabase { })
+        assertNull(manager.decoyPayload())
+        repeat(AttemptGuard.FREE_ATTEMPTS - 1) { manager.linkDecoy("000000") }
+        assertTrue(manager.linkDecoy(duressPin) is UnlockResult.LockedOut)
+    }
+
+    @Test
+    fun `without a duress PIN there is nothing to link`() = scope.runTest {
+        val manager = newManager().apply { setUp(realPin, null) }
+        assertEquals(UnlockResult.WrongPin(0), manager.linkDecoy(duressPin))
+    }
+
+    @Test
     fun `erase removes the vault`() = scope.runTest {
         val manager = newManager().apply { setUp(realPin, duressPin) }
         manager.erase()

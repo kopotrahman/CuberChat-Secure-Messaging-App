@@ -17,19 +17,23 @@ import com.cuberchat.messenger.R
  * The microphone is required; without the camera a video call still runs,
  * receiving video but sending none.
  *
+ * Turning the camera on mid-call ([cameraRequired]) does need it.
+ *
  * @return a function taking `video` and the action to run once allowed.
  */
 @Composable
-fun rememberCallPermissionRequest(): (video: Boolean, onGranted: () -> Unit) -> Unit {
+fun rememberCallPermissionRequest(cameraRequired: Boolean = false): (video: Boolean, onGranted: () -> Unit) -> Unit {
     val context = LocalContext.current
     var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
         val action = pending
         pending = null
-        if (results[Manifest.permission.RECORD_AUDIO] == true) {
-            action?.invoke()
-        } else {
-            Toast.makeText(context, R.string.call_permission_needed, Toast.LENGTH_LONG).show()
+        when {
+            results[Manifest.permission.RECORD_AUDIO] != true ->
+                Toast.makeText(context, R.string.call_permission_needed, Toast.LENGTH_LONG).show()
+            cameraRequired && results[Manifest.permission.CAMERA] != true ->
+                Toast.makeText(context, R.string.call_camera_needed, Toast.LENGTH_LONG).show()
+            else -> action?.invoke()
         }
     }
     return remember(launcher) {

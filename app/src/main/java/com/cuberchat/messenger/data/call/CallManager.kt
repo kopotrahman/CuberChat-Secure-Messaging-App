@@ -280,6 +280,17 @@ class CallManager @Inject constructor(
         state.copy(cameraOn = on)
     }
 
+    /** Turns the camera on; in a voice call this makes it a video call. Camera permission must already be granted. */
+    fun turnOnCamera() = control { call, state ->
+        val session = call.session
+        if (state.phase != CallPhase.CONNECTED || session == null || !cameraGranted()) return@control state
+        if (!session.enableCamera()) return@control state
+        _localVideo.value = session.localVideoTrack
+        // Restarted so the service may also use the camera in the background.
+        CallForegroundService.start(context, video = true)
+        state.withCameraOn().also { if (it.speakerOn != state.speakerOn) audio.setSpeaker(it.speakerOn) }
+    }
+
     fun switchCamera() = control { call, state ->
         call.session?.switchCamera { front -> _state.update { it?.copy(frontCamera = front) } }
         state
@@ -305,12 +316,10 @@ class CallManager @Inject constructor(
     private suspend fun openSession(call: ActiveCall, media: CallMedia): WebRtcSession {
         val servers = relay.iceServers() ?: DEFAULT_ICE_SERVERS
         ensureStillActive(call)
-        val video = media == CallMedia.VIDEO
         val session = WebRtcSession(
             environment = environment,
             iceServers = servers,
-            video = video,
-            sendVideo = video && cameraGranted(),
+            sendVideo = media == CallMedia.VIDEO && cameraGranted(),
             listener = object : WebRtcSession.Listener {
                 override fun onLocalCandidate(candidate: CallSignal.Ice) {
                     scope.launch { if (active === call) sendLocalCandidate(call, candidate) }
@@ -327,6 +336,12 @@ class CallManager @Inject constructor(
         )
         call.session = session
         _localVideo.value = session.localVideoTrack
+        call.jobs += scope.launch {
+            while (true) {
+                delay(REMOTE_VIDEO_CHECK_MS)
+                _state.update { it?.withRemoteVideo(session.isReceivingVideo) }
+            }
+        }
         return session
     }
 
@@ -486,6 +501,7 @@ class CallManager @Inject constructor(
         val DEFAULT_ICE_SERVERS = listOf(
             IceServerConfig(listOf("stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302")),
         )
+        const val REMOTE_VIDEO_CHECK_MS = 300L
         const val DISCONNECT_GRACE_MS = 12_000L
         const val MAX_SEEN = 50
     }

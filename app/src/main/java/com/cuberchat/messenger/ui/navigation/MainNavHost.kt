@@ -25,6 +25,7 @@ import com.cuberchat.messenger.ui.chat.ChatScreen
 import com.cuberchat.messenger.ui.chats.ChatsScreen
 import com.cuberchat.messenger.ui.contacts.ContactsScreen
 import com.cuberchat.messenger.ui.privacy.ChangePinScreen
+import com.cuberchat.messenger.ui.privacy.ChatVisibilityScreen
 import com.cuberchat.messenger.ui.privacy.PrivacyScreen
 import com.cuberchat.messenger.ui.profile.ProfileScreen
 import com.cuberchat.messenger.ui.safety.SafetyNumberScreen
@@ -37,6 +38,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object PrivacyRoute
 @Serializable data object ChangePinRoute
 @Serializable data object ProfileRoute
+@Serializable data object ChatVisibilityRoute
 
 /** Property names are read from SavedStateHandle by the destination ViewModels. */
 @Serializable data class ChatRoute(val peerId: String)
@@ -48,7 +50,7 @@ private enum class Tab(val route: Any, val routeClass: KClass<*>, @param:Drawabl
     Privacy(PrivacyRoute, PrivacyRoute::class, R.drawable.ic_shield, R.string.tab_privacy),
 }
 
-/** The unlocked app: three tabs plus chat, safety-number, profile and change-PIN screens. */
+/** The unlocked app: three tabs plus chat, safety-number, profile, change-PIN and chat visibility screens. */
 @Composable
 fun MainNavHost() {
     val navController = rememberNavController()
@@ -96,10 +98,12 @@ fun MainNavHost() {
                 PrivacyScreen(
                     onEditProfile = { navController.navigate(ProfileRoute) },
                     onChangePin = { navController.navigate(ChangePinRoute) },
+                    onChatVisibility = { navController.navigate(ChatVisibilityRoute) },
                 )
             }
             composable<ProfileRoute> { ProfileScreen(onBack = { navController.popBackStack() }) }
             composable<ChangePinRoute> { ChangePinScreen(onDone = { navController.popBackStack() }) }
+            composable<ChatVisibilityRoute> { ChatVisibilityScreen(onBack = { navController.popBackStack() }) }
             composable<ChatRoute> {
                 ChatScreen(
                     onBack = { navController.popBackStack() },

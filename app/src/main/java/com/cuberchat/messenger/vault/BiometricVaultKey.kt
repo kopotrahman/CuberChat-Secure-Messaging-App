@@ -18,9 +18,10 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Biometric unlock for the REAL vault only.
+ * Biometric unlock for one vault: the real one, or the decoy if the user chose
+ * that in the real one (see [BiometricEnrollment]).
  *
- * The real vault's slot payload is encrypted with a Keystore AES key that
+ * That vault's slot payload is encrypted with a Keystore AES key that
  * requires a strong biometric per use ([KeyGenParameterSpec.Builder.setUserAuthenticationRequired])
  * and is invalidated when new biometrics are enrolled. The [Cipher] is released
  * only through `BiometricPrompt.CryptoObject`.

@@ -44,6 +44,7 @@
     <string name="error_service_unavailable">This isn\'t available yet. Try again later</string>
     <string name="error_network">No connection. Check your network and try again</string>
     <string name="error_invalid_image">Couldn\'t read that picture. Try another one</string>
+    <string name="error_location_unavailable">Couldn\'t find your location. Turn on Location and try again</string>
     <string name="error_user_not_found">No CuberChat user has that email</string>
     <string name="error_cannot_add_self">You can\'t add yourself as a contact</string>
     <string name="error_permission">You don\'t have permission to do that</string>
@@ -57,7 +58,7 @@
     <string name="setup_pin_subtitle">6 digits. It encrypts everything stored on this phone.</string>
     <string name="setup_pins_mismatch">PINs didn\'t match. Try again.</string>
     <string name="setup_duress_title">Add a duress PIN?</string>
-    <string name="setup_duress_body">A duress PIN opens a separate decoy space with ordinary-looking chats. If you are ever forced to unlock the app, enter it instead of your real PIN. Nothing on the phone shows that a second space exists.\n\nYou can only set this now; to add one later you would have to erase and set up the app again.</string>
+    <string name="setup_duress_body">A duress PIN opens a separate space that shows only the chats you choose (sample chats until you do, under Privacy, Chat visibility). If you are ever forced to unlock the app, enter it instead of your real PIN. Nothing on the phone shows that a second space exists.\n\nYou can only set this now; to add one later you would have to erase and set up the app again.</string>
     <string name="setup_duress_yes">Set duress PIN</string>
     <string name="setup_duress_no">Skip</string>
     <string name="setup_enter_duress">Create duress PIN</string>
@@ -65,7 +66,7 @@
     <string name="setup_duress_subtitle">Must be different from your real PIN.</string>
     <string name="setup_duress_same">The duress PIN must differ from your real PIN</string>
     <string name="setup_biometric_title">Unlock with biometrics?</string>
-    <string name="setup_biometric_body">Use your fingerprint or face to open your chats. Biometrics always open your real chats, never the decoy, so anyone who can force your finger onto the sensor can open them. Turn this off in Privacy if that is a risk for you.</string>
+    <string name="setup_biometric_body">Use your fingerprint or face to open your chats. Anyone who can force your finger onto the sensor can open them too. If that is a risk for you, turn this off in Privacy, or let biometrics open your duress space instead (Privacy, Chat visibility).</string>
     <string name="setup_biometric_yes">Use biometrics</string>
     <string name="setup_biometric_no">PIN only</string>
     <string name="setup_biometric_prompt">Enable biometric unlock</string>
@@ -129,6 +130,27 @@
     <string name="system_timer_off_me">You turned off disappearing messages</string>
     <string name="system_timer_off_peer">%1$s turned off disappearing messages</string>
 
+    <string name="chat_online">ONLINE</string>
+    <string name="chat_last_seen">Last seen %1$s</string>
+    <string name="chat_attach">Attach</string>
+    <string name="chat_photo">Photo</string>
+    <string name="chat_photo_unreadable">Photo unavailable</string>
+    <string name="chat_location">Location</string>
+    <string name="chat_location_open">Open in maps</string>
+    <string name="chat_location_no_maps">No maps app is installed</string>
+    <string name="chat_location_permission">CuberChat needs location access to share where you are.</string>
+    <string name="chat_location_confirm_title">Share your location?</string>
+    <string name="chat_location_confirm_body">This sends where you are right now, once, end-to-end encrypted.</string>
+    <string name="chat_record">Record a voice note</string>
+    <string name="chat_record_cancel">Discard recording</string>
+    <string name="chat_recording">Recording %1$s</string>
+    <string name="chat_voice_play">Play voice note</string>
+    <string name="chat_voice_pause">Pause voice note</string>
+    <string name="chat_voice_permission">CuberChat needs microphone access to record voice notes.</string>
+    <string name="chat_voice_failed">The microphone isn\'t available right now</string>
+    <string name="chat_voice_too_short">That recording was too short</string>
+    <string name="chat_voice_unplayable">Couldn\'t play that voice note</string>
+
     <!-- Safety number -->
     <string name="safety_title">Safety number</string>
     <string name="safety_explainer">Compare these numbers with %1$s in person or on a call. If they match, nobody is intercepting your messages.</string>
@@ -159,12 +181,21 @@
     <string name="privacy_biometric_failed">Couldn\'t enable biometric unlock. Try again later.</string>
     <string name="privacy_change_pin">Change PIN</string>
     <string name="privacy_change_pin_body">The 6-digit PIN that unlocks this app</string>
+    <string name="visibility_title">Chat visibility</string>
+    <string name="visibility_row_body">Choose which chats your duress PIN shows</string>
+    <string name="visibility_pin_title">Enter your duress PIN</string>
+    <string name="visibility_pin_body">If you never set one, there is nothing to choose here.</string>
+    <string name="visibility_body">Your duress PIN shows only the chats you turn on, with their real messages. Everything else stays hidden. The sample chats disappear once you turn on the first one.</string>
+    <string name="visibility_biometric">Biometrics open this space</string>
+    <string name="visibility_biometric_body">Your fingerprint or face then opens only these chats, and your main chats need your PIN. Android doesn\'t tell apps which finger was used, so biometrics can open one space, not both.</string>
     <string name="privacy_auto_lock">Auto-lock</string>
     <string name="privacy_auto_lock_body">Lock after this long in the background</string>
     <string name="auto_lock_immediately">Immediately</string>
     <string name="privacy_anti_snooping">Anti-snooping</string>
+    <string name="privacy_active_status">Active status</string>
+    <string name="privacy_active_status_body">Your contacts see when you\'re online or were last seen. If you turn this off, you can\'t see theirs either.</string>
     <string name="privacy_screenshots">Block screenshots</string>
-    <string name="privacy_screenshots_body">Blocks screenshots, screen recording and the app-switcher preview</string>
+    <string name="privacy_screenshots_body">Blocks screenshots, the app-switcher preview, and screen recording of picture and sound</string>
     <string name="privacy_notifications">Masked notifications</string>
     <string name="privacy_notifications_body">Notifications only ever say \"New message\": no sender, no text</string>
     <string name="privacy_autostart">Turn on Autostart</string>
@@ -220,6 +251,8 @@
     <string name="call_unmute">Unmute</string>
     <string name="call_speaker">Speaker</string>
     <string name="call_camera">Camera</string>
+    <string name="call_add_video">Video</string>
+    <string name="call_camera_needed">CuberChat needs camera access to send video.</string>
     <string name="call_flip_camera">Flip camera</string>
     <string name="call_e2ee">END-TO-END ENCRYPTED CALL</string>
     <string name="call_permission_needed">CuberChat needs microphone access to make calls.</string>

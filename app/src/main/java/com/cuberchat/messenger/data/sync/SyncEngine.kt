@@ -1,6 +1,7 @@
 package com.cuberchat.messenger.data.sync
 
 import com.cuberchat.messenger.crypto.CryptoService
+import com.cuberchat.messenger.data.chat.toStored
 import com.cuberchat.messenger.data.contacts.FirestoreContactsRemote
 import com.cuberchat.messenger.data.local.AppDatabase
 import com.cuberchat.messenger.data.local.ContactEntity
@@ -12,9 +13,9 @@ import com.cuberchat.messenger.data.user.VaultProfileRepository
 import com.cuberchat.messenger.di.ApplicationScope
 import com.cuberchat.messenger.domain.Clock
 import com.cuberchat.messenger.domain.model.DisappearingTimer
-import com.cuberchat.messenger.domain.model.MessageKind
 import com.cuberchat.messenger.domain.model.MessageStatus
 import com.cuberchat.messenger.domain.model.SystemEvents
+import com.cuberchat.messenger.domain.model.UserProfile
 import com.cuberchat.messenger.domain.repository.AuthRepository
 import com.cuberchat.messenger.domain.repository.UserRepository
 import com.cuberchat.messenger.domain.transport.IncomingMessage
@@ -77,10 +78,22 @@ class SyncEngine @Inject constructor(
         launch { runCatching { ownProfile.pull(db, uid) }.onFailure { log("Own profile", it) } }
         launch {
             db.contactDao().allUids().forEach { refreshProfile(db, it) }
-            contactsRemote.observe(uid).resilient().collect { list ->
-                list.forEach { addContact(db, it.uid, it.email, it.displayName) }
-            }
+            combine(contactsRemote.observe(uid), db.messageDao().observeRepliedPeers(), ::Pair).resilient()
+                .collect { (list, repliedTo) ->
+                    list.forEach { addContact(db, it.uid, it.email, it.displayName) }
+                    (repliedTo - list.map { it.uid }.toSet()).forEach { addToServerList(db, uid, it) }
+                }
         }
+    }
+
+    /**
+     * Someone who wrote first becomes a full contact once this user answers.
+     * Only people on this list may see the user's active status.
+     */
+    private suspend fun addToServerList(db: AppDatabase, selfId: String, peerId: String) {
+        val contact = db.contactDao().get(peerId)?.takeIf { it.email.isNotEmpty() } ?: return
+        runCatching { contactsRemote.add(selfId, UserProfile(contact.uid, contact.email, contact.displayName)) }
+            .onFailure { log("Contact list", it) }
     }
 
     private suspend fun publishIdentityKey(uid: String) {
@@ -104,30 +117,36 @@ class SyncEngine @Inject constructor(
 
     private suspend fun storeDecrypted(db: AppDatabase, selfId: String, message: IncomingMessage.Decrypted) {
         when (val content = message.content) {
-            is MessageContent.Text -> {
+            is MessageContent.TimerChange -> if (DisappearingTimer.isValid(content.seconds)) {
+                db.conversationDao().setTimer(message.conversationId, content.seconds)
+                writer.addSystemEvent(message.senderId, SystemEvents.timerSetByPeer(content.seconds), id = message.id)
+            }
+            else -> {
+                val body = runCatching { content.toStored() }.getOrNull()
+                if (body == null) {
+                    writer.addSystemEvent(message.senderId, SystemEvents.UNDECRYPTABLE, id = message.id)
+                    return
+                }
                 val now = clock.now()
-                db.messageDao().insert(
+                db.messageDao().insertWithAttachment(
                     MessageEntity(
                         id = message.id,
                         conversationId = message.conversationId,
                         senderId = message.senderId,
                         outgoing = false,
-                        kind = MessageKind.TEXT,
-                        text = content.body,
+                        kind = body.kind,
+                        text = body.text,
                         sentAt = message.sentAt,
                         status = MessageStatus.DELIVERED,
                         // Timer starts on arrival, so an offline recipient still sees the message.
-                        expiresAt = content.expiresInSeconds.takeIf { it > 0 }?.let { now + it * 1000 },
-                        expiresInSeconds = content.expiresInSeconds,
+                        expiresAt = content.timerSeconds.takeIf { it > 0 }?.let { now + it * 1000 },
+                        expiresInSeconds = content.timerSeconds,
                     ),
+                    body.data,
                 )
                 runCatching {
                     transport.sendReceipt(Receipt(message.conversationId, message.id, message.senderId, selfId, MessageStatus.DELIVERED))
                 }.onFailure { log("Delivered receipt", it) }
-            }
-            is MessageContent.TimerChange -> if (DisappearingTimer.isValid(content.seconds)) {
-                db.conversationDao().setTimer(message.conversationId, content.seconds)
-                writer.addSystemEvent(message.senderId, SystemEvents.timerSetByPeer(content.seconds), id = message.id)
             }
         }
     }

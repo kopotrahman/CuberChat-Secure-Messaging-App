@@ -2,6 +2,7 @@ package com.cuberchat.messenger.domain.repository
 
 import com.cuberchat.messenger.domain.model.ChatMessage
 import com.cuberchat.messenger.domain.model.ConversationSummary
+import com.cuberchat.messenger.domain.model.Draft
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -17,7 +18,10 @@ interface ChatRepository {
     fun observeTimer(peerId: String): Flow<Long>
 
     /** Stores the message locally, then delivers it. Failures leave it in FAILED state. */
-    suspend fun sendText(peerId: String, text: String)
+    suspend fun send(peerId: String, draft: Draft)
+
+    /** The bytes of a photo or voice message; null if it has none or has expired. */
+    suspend fun attachment(messageId: String): ByteArray?
 
     suspend fun retry(messageId: String)
 
