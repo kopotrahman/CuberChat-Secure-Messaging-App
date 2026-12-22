@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -52,6 +53,7 @@ import com.cuberchat.messenger.domain.model.ChatMessage
 import com.cuberchat.messenger.domain.model.DisappearingTimer
 import com.cuberchat.messenger.domain.model.MessageKind
 import com.cuberchat.messenger.ui.call.rememberCallPermissionRequest
+import com.cuberchat.messenger.ui.common.Avatar
 import com.cuberchat.messenger.ui.common.CipherCard
 import com.cuberchat.messenger.ui.common.EmptyState
 import com.cuberchat.messenger.ui.common.timerLabel
@@ -91,15 +93,24 @@ fun ChatScreen(
                     }
                 },
                 title = {
-                    Column {
-                        Text(peerName, style = MaterialTheme.typography.titleLarge, color = CipherColors.TextPrimary)
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Icon(painterResource(R.drawable.ic_lock), null, tint = CipherColors.EmeraldBright, modifier = Modifier.size(11.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Avatar(peerName, contact?.verified == true, size = 36.dp, photo = contact?.photo)
+                        Column {
                             Text(
-                                stringResource(if (contact?.verified == true) R.string.chat_verified else R.string.e2ee_label),
-                                style = MonoType.small,
-                                color = CipherColors.EmeraldBright,
+                                peerName,
+                                style = MaterialTheme.typography.titleLarge,
+                                color = CipherColors.TextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Icon(painterResource(R.drawable.ic_lock), null, tint = CipherColors.EmeraldBright, modifier = Modifier.size(11.dp))
+                                Text(
+                                    stringResource(if (contact?.verified == true) R.string.chat_verified else R.string.e2ee_label),
+                                    style = MonoType.small,
+                                    color = CipherColors.EmeraldBright,
+                                )
+                            }
                         }
                     }
                 },

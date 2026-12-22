@@ -14,6 +14,13 @@ interface UserRepository {
 
     suspend fun getProfile(uid: String): UserProfile?
 
+    suspend fun updateDisplayName(uid: String, displayName: String)
+
+    suspend fun updateAbout(uid: String, about: String)
+
+    /** Null removes the photo. */
+    suspend fun updatePhoto(uid: String, photo: String?)
+
     /** The user's published identity public key (base64 Tink public keyset), or null. */
     suspend fun getPublicKey(uid: String): String?
 

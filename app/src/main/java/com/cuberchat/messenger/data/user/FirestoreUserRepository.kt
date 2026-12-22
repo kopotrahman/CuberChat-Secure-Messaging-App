@@ -60,6 +60,19 @@ class FirestoreUserRepository @Inject constructor(
         users.document(uid).get().await().toUserProfile()
     }
 
+    override suspend fun updateDisplayName(uid: String, displayName: String) =
+        updateField(uid, UserFields.DISPLAY_NAME, displayName)
+
+    override suspend fun updateAbout(uid: String, about: String) = updateField(uid, UserFields.ABOUT, about)
+
+    override suspend fun updatePhoto(uid: String, photo: String?) =
+        updateField(uid, UserFields.PHOTO, photo ?: FieldValue.delete())
+
+    private suspend fun updateField(uid: String, field: String, value: Any) = firebaseCall {
+        users.document(uid).update(field, value).await()
+        Unit
+    }
+
     override suspend fun getPublicKey(uid: String): String? = firebaseCall {
         users.document(uid).get().await().getString(UserFields.PUBLIC_KEY)
     }
@@ -79,5 +92,11 @@ internal fun DocumentSnapshot.toUserProfile(): UserProfile? {
     val uid = getString(UserFields.UID) ?: return null
     val email = getString(UserFields.EMAIL) ?: return null
     val displayName = getString(UserFields.DISPLAY_NAME) ?: return null
-    return UserProfile(uid = uid, email = email, displayName = displayName)
+    return UserProfile(
+        uid = uid,
+        email = email,
+        displayName = displayName,
+        about = getString(UserFields.ABOUT).orEmpty(),
+        photo = getString(UserFields.PHOTO),
+    )
 }

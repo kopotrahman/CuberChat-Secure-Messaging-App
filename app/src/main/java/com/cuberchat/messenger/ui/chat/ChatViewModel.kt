@@ -63,7 +63,7 @@ class ChatViewModel @Inject constructor(
 
     init {
         // Catch key changes as soon as the chat is opened.
-        viewModelScope.launch { runCatching { contacts.refreshKey(peerId) } }
+        viewModelScope.launch { runCatching { contacts.refresh(peerId) } }
     }
 
     fun onTextChange(value: String) {

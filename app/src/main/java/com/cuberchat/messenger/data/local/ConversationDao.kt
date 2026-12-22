@@ -11,7 +11,7 @@ interface ConversationDao {
     @Query(
         """
         SELECT c.id, c.peerId, c.timerSeconds,
-               p.displayName AS peerName, p.verified AS peerVerified,
+               p.displayName AS peerName, p.verified AS peerVerified, p.photo AS peerPhoto,
                (SELECT MAX(m.sentAt) FROM messages m
                  WHERE m.conversationId = c.id AND (m.expiresAt IS NULL OR m.expiresAt > :now)) AS lastActivityAt,
                (SELECT COUNT(*) FROM messages m

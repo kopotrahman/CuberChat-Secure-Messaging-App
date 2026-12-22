@@ -17,11 +17,15 @@ interface ContactDao {
     @Query("SELECT * FROM contacts WHERE uid = :uid")
     suspend fun get(uid: String): ContactEntity?
 
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertIfAbsent(contact: ContactEntity)
+    @Query("SELECT uid FROM contacts")
+    suspend fun allUids(): List<String>
 
-    @Query("UPDATE contacts SET email = :email, displayName = :displayName WHERE uid = :uid")
-    suspend fun updateProfile(uid: String, email: String, displayName: String)
+    /** @return the new row ID, or -1 if the contact already existed. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertIfAbsent(contact: ContactEntity): Long
+
+    @Query("UPDATE contacts SET email = :email, displayName = :displayName, about = :about, photo = :photo WHERE uid = :uid")
+    suspend fun updateProfile(uid: String, email: String, displayName: String, about: String, photo: String?)
 
     /** Any key change invalidates a previous verification. */
     @Query("UPDATE contacts SET publicKey = :publicKey, verified = 0 WHERE uid = :uid")

@@ -42,7 +42,7 @@ class LocalContactsRepository @Inject constructor(
 
         val dao = session.database.contactDao()
         dao.insertIfAbsent(ContactEntity(profile.uid, profile.email, profile.displayName, publicKey = null, verified = false))
-        dao.updateProfile(profile.uid, profile.email, profile.displayName)
+        dao.updateProfile(profile.uid, profile.email, profile.displayName, profile.about, profile.photo)
 
         // The decoy vault never writes to the account's server-side data.
         if (!session.isDecoy) {
@@ -57,9 +57,13 @@ class LocalContactsRepository @Inject constructor(
         vault.requireSession().database.contactDao().setVerified(uid, verified)
     }
 
-    override suspend fun refreshKey(uid: String) {
-        if (vault.requireSession().isDecoy) return
+    override suspend fun refresh(uid: String) {
+        val session = vault.requireSession()
+        if (session.isDecoy) return
         keys.refresh(uid)
+        users.getProfile(uid)?.let {
+            session.database.contactDao().updateProfile(uid, it.email, it.displayName, it.about, it.photo)
+        }
     }
 }
 
@@ -69,4 +73,6 @@ internal fun ContactEntity.toDomain() = Contact(
     displayName = displayName,
     hasKey = publicKey != null,
     verified = verified,
+    about = about,
+    photo = photo,
 )

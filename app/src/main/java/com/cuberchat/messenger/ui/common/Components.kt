@@ -2,11 +2,13 @@ package com.cuberchat.messenger.ui.common
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -20,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -79,9 +82,10 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     )
 }
 
-/** Initials avatar with an emerald ring when the contact's key is verified. */
+/** Photo, or initials without one, with an emerald ring when the contact's key is verified. */
 @Composable
-fun Avatar(name: String, verified: Boolean, size: Dp = 48.dp) {
+fun Avatar(name: String, verified: Boolean, size: Dp = 48.dp, photo: String? = null) {
+    val image = rememberProfilePhoto(photo)
     Surface(
         shape = CircleShape,
         color = if (verified) CipherColors.Emerald else CipherColors.ContainerHighest,
@@ -89,9 +93,13 @@ fun Avatar(name: String, verified: Boolean, size: Dp = 48.dp) {
         modifier = Modifier.size(size),
     ) {
         Box(contentAlignment = Alignment.Center) {
+            if (image != null) {
+                Image(image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                return@Box
+            }
             Text(
                 text = initials(name),
-                style = MaterialTheme.typography.titleMedium,
+                style = if (size > 80.dp) MaterialTheme.typography.displaySmall else MaterialTheme.typography.titleMedium,
                 color = if (verified) CipherColors.Canvas else CipherColors.TextPrimary,
             )
         }

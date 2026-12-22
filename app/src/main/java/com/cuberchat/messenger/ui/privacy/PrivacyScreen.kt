@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -42,7 +43,9 @@ import androidx.fragment.app.FragmentActivity
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.cuberchat.messenger.R
+import com.cuberchat.messenger.domain.model.UserProfile
 import com.cuberchat.messenger.ui.chats.ScreenTitle
+import com.cuberchat.messenger.ui.common.Avatar
 import com.cuberchat.messenger.ui.common.CipherCard
 import com.cuberchat.messenger.ui.common.SectionLabel
 import com.cuberchat.messenger.ui.common.StatusPill
@@ -53,7 +56,13 @@ import com.cuberchat.messenger.vault.SettingKeys
 import kotlinx.coroutines.launch
 
 @Composable
-fun PrivacyScreen(onChangePin: () -> Unit, viewModel: PrivacyViewModel = hiltViewModel()) {
+fun PrivacyScreen(
+    onEditProfile: () -> Unit,
+    onChangePin: () -> Unit,
+    viewModel: PrivacyViewModel = hiltViewModel(),
+) {
+    val profile by viewModel.profile.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     val biometricEnabled by viewModel.biometricEnabled.collectAsStateWithLifecycle()
     val biometricFailed by viewModel.biometricFailed.collectAsStateWithLifecycle()
     val autoLock by viewModel.autoLockSeconds.collectAsStateWithLifecycle()
@@ -66,6 +75,7 @@ fun PrivacyScreen(onChangePin: () -> Unit, viewModel: PrivacyViewModel = hiltVie
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         ScreenTitle(stringResource(R.string.privacy_title))
         Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            profile?.let { ProfileCard(it, onEditProfile) }
             SectionLabel(stringResource(R.string.privacy_access_control))
             CipherCard(Modifier.fillMaxWidth()) {
                 SettingRow(
@@ -125,6 +135,17 @@ fun PrivacyScreen(onChangePin: () -> Unit, viewModel: PrivacyViewModel = hiltVie
                 SettingRow(R.drawable.ic_lock, stringResource(R.string.privacy_notifications), stringResource(R.string.privacy_notifications_body)) {
                     StatusPill(stringResource(R.string.privacy_always_on))
                 }
+                if (AutostartSettings.isNeeded) {
+                    HorizontalDivider(color = CipherColors.GhostStroke)
+                    SettingRow(
+                        icon = R.drawable.ic_error,
+                        title = stringResource(R.string.privacy_autostart),
+                        subtitle = stringResource(R.string.privacy_autostart_body),
+                        onClick = { AutostartSettings.open(context) },
+                    ) {
+                        Icon(painterResource(R.drawable.ic_chevron_right), null, tint = CipherColors.TextMuted)
+                    }
+                }
             }
 
             SectionLabel(stringResource(R.string.privacy_session))
@@ -155,6 +176,28 @@ fun PrivacyScreen(onChangePin: () -> Unit, viewModel: PrivacyViewModel = hiltVie
             },
             dismissButton = { TextButton(onClick = { confirmErase = false }) { Text(stringResource(R.string.cancel)) } },
         )
+    }
+}
+
+/** The user's photo, name and about text; opens the profile editor. */
+@Composable
+private fun ProfileCard(profile: UserProfile, onClick: () -> Unit) {
+    CipherCard(Modifier.fillMaxWidth()) {
+        Surface(onClick = onClick, color = Color.Transparent) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Avatar(profile.displayName, verified = false, size = 60.dp, photo = profile.photo)
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(profile.displayName, style = MaterialTheme.typography.titleLarge, color = CipherColors.TextPrimary)
+                    Text(
+                        profile.about.ifEmpty { stringResource(R.string.profile_edit) },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = CipherColors.TextMuted,
+                    )
+                }
+                Icon(painterResource(R.drawable.ic_edit), stringResource(R.string.profile_edit), tint = CipherColors.EmeraldBright)
+            }
+        }
     }
 }
 

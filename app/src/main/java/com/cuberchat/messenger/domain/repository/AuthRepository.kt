@@ -10,6 +10,8 @@ interface AuthRepository {
     /** Synchronous snapshot of [currentUserId]. */
     fun currentUserIdOrNull(): String?
 
+    fun currentEmailOrNull(): String?
+
     /** Signs in and makes sure the user's profile document exists. */
     suspend fun signIn(email: String, password: String)
 

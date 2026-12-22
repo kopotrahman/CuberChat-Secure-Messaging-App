@@ -15,6 +15,8 @@ sealed class DomainError(cause: Throwable? = null) : Exception(cause) {
     class ServiceUnavailable(cause: Throwable? = null) : DomainError(cause)
     class Network(cause: Throwable? = null) : DomainError(cause)
     class PermissionDenied(cause: Throwable? = null) : DomainError(cause)
+    /** The chosen picture could not be read. */
+    class InvalidImage(cause: Throwable? = null) : DomainError(cause)
     class UserNotFound : DomainError()
     class CannotAddSelf : DomainError()
     /** The recipient has not published an encryption key yet. */

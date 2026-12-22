@@ -102,7 +102,7 @@ private fun ConversationRow(conversation: ConversationSummary, onClick: () -> Un
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Avatar(conversation.peerName, conversation.peerVerified)
+            Avatar(conversation.peerName, conversation.peerVerified, photo = conversation.peerPhoto)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
